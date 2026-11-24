@@ -5,7 +5,13 @@
 
 package com.liferay.portal.security.audit.storage.service.impl;
 
+import com.liferay.account.constants.AccountRoleConstants;
+import com.liferay.account.model.AccountEntryUserRel;
+import com.liferay.account.model.AccountRole;
+import com.liferay.account.service.AccountEntryUserRelLocalService;
+import com.liferay.account.service.AccountRoleLocalService;
 import com.liferay.counter.kernel.model.Counter;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.audit.AuditMessage;
@@ -18,9 +24,12 @@ import com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.Property;
 import com.liferay.portal.kernel.dao.orm.PropertyFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.search.Indexable;
 import com.liferay.portal.kernel.search.IndexableType;
+import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.StringUtil;
@@ -104,6 +113,39 @@ public class AuditEventLocalServiceImpl extends AuditEventLocalServiceBaseImpl {
 	@Override
 	public AuditEvent fetchAuditEvent(long auditEventId) {
 		return auditEventPersistence.fetchByPrimaryKey(auditEventId);
+	}
+
+	@Override
+	public long[] getAdministeredAccountEntryIds(long companyId, long userId)
+		throws PortalException {
+
+		List<AccountEntryUserRel> accountEntryUserRels =
+			_accountEntryUserRelLocalService.
+				getAccountEntryUserRelsByAccountUserId(userId);
+
+		if (accountEntryUserRels.isEmpty()) {
+			return new long[0];
+		}
+
+		Role role = _roleLocalService.getRole(
+			companyId,
+			AccountRoleConstants.REQUIRED_ROLE_NAME_ACCOUNT_ADMINISTRATOR);
+
+		AccountRole accountRole =
+			_accountRoleLocalService.getAccountRoleByRoleId(role.getRoleId());
+
+		return TransformUtil.unsafeTransformToLongArray(
+			accountEntryUserRels,
+			accountEntryUserRel -> {
+				if (!_accountRoleLocalService.hasUserAccountRole(
+						accountEntryUserRel.getAccountEntryId(),
+						accountRole.getAccountRoleId(), userId)) {
+
+					return null;
+				}
+
+				return accountEntryUserRel.getAccountEntryId();
+			});
 	}
 
 	@Override
@@ -408,7 +450,16 @@ public class AuditEventLocalServiceImpl extends AuditEventLocalServiceBaseImpl {
 	}
 
 	@Reference
+	private AccountEntryUserRelLocalService _accountEntryUserRelLocalService;
+
+	@Reference
+	private AccountRoleLocalService _accountRoleLocalService;
+
+	@Reference
 	private AuditEventAccountEntryRelPersistence
 		_auditEventAccountEntryRelPersistence;
+
+	@Reference
+	private RoleLocalService _roleLocalService;
 
 }
