@@ -33,4 +33,26 @@ export class JSONWebServicesOrganizationApiHelper {
 			}
 		);
 	}
+
+	async addPasswordPolicyOrganizations(
+		passwordPolicyId: string,
+		organizationIds: string[]
+	) {
+		const urlSearchParams = new URLSearchParams();
+
+		urlSearchParams.append(
+			'organizationIds',
+			JSON.stringify(organizationIds)
+		);
+		urlSearchParams.append('passwordPolicyId', passwordPolicyId);
+
+		return this.apiHelpers.post(
+			`${liferayConfig.environment.baseUrl}${this.basePath}/add-password-policy-organizations`,
+			{
+				data: urlSearchParams.toString(),
+				failOnStatusCode: true,
+				headers: await this.apiHelpers.getJSONWebServicesHeaders(),
+			}
+		);
+	}
 }

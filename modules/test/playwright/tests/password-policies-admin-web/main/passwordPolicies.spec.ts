@@ -428,6 +428,62 @@ test(
 	}
 );
 
+test(
+	'Escape password policy name when assigning members to another password policy',
+	{tag: '@LPD-118215'},
+	async ({apiHelpers, page, passwordPoliciesAdminConfigPage}) => {
+		const xssString = `AnyName${getRandomInt()}<img src=x onerror="alert('xss')">`;
+
+		const passwordPolicy =
+			await apiHelpers.jsonWebServicesPasswordPolicy.addPasswordPolicy(
+				xssString
+			);
+
+		const user = await apiHelpers.headlessAdminUser.postUserAccount();
+
+		await apiHelpers.jsonWebServicesUser.addPasswordPolicyUsers(
+			passwordPolicy.passwordPolicyId,
+			[user.id]
+		);
+
+		const organization =
+			await apiHelpers.headlessAdminUser.postOrganization();
+
+		await apiHelpers.jsonWebServicesOrganization.addPasswordPolicyOrganizations(
+			passwordPolicy.passwordPolicyId,
+			[organization.id]
+		);
+
+		page.on('dialog', async (dialog) => {
+			if (dialog.type() === 'alert') {
+				throw new Error('XSS');
+			}
+		});
+
+		for (const [memberType, keywords] of [
+			['Users', user.alternateName],
+			['Organizations', organization.name],
+		] as const) {
+			await passwordPoliciesAdminConfigPage.goTo();
+
+			const iframe =
+				await passwordPoliciesAdminConfigPage.openAddAssigneesModal(
+					'Default Password Policy',
+					memberType
+				);
+
+			await iframe.getByRole('searchbox').fill(keywords);
+			await iframe.getByRole('searchbox').press('Enter');
+
+			await expect(
+				iframe.getByRole('link', {exact: true, name: xssString})
+			).toBeAttached();
+
+			await page.getByRole('button', {name: 'Cancel'}).click();
+		}
+	}
+);
+
 async function testPasswordPolicySyntaxCheck(
 	browser,
 	expectedMessage: String,
