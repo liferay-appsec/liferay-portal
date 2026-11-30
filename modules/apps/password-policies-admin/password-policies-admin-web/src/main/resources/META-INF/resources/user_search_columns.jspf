@@ -36,7 +36,17 @@
 				<portlet:param name="passwordPolicyId" value="<%= String.valueOf(curPasswordPolicy.getPasswordPolicyId()) %>" />
 			</portlet:renderURL>
 
-			<liferay-ui:icon-help message='<%= LanguageUtil.format(request, "this-user-is-already-assigned-to-password-policy-x", new Object[] {assignMembersURL, curPasswordPolicy.getName()}, false) %>' />
+			<%
+			String alreadyAssignedMessage = LanguageUtil.format(request, "this-user-is-already-assigned-to-password-policy-x", new Object[] {assignMembersURL, HtmlUtil.escape(curPasswordPolicy.getName())}, false);
+			%>
+
+			<span class="lfr-portal-tooltip ml-1" tabindex="0" title="<%= HtmlUtil.escapeAttribute(HtmlUtil.unescape(HtmlUtil.stripHtml(alreadyAssignedMessage))) %>">
+				<clay:icon
+					symbol="question-circle-full"
+				/>
+
+				<span class="sr-only"><%= alreadyAssignedMessage %></span>
+			</span>
 		</c:if>
 	</liferay-util:buffer>
 
