@@ -201,6 +201,10 @@ public interface AuditEventLocalService
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public ActionableDynamicQuery getActionableDynamicQuery();
 
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+	public long[] getAdministeredAccountEntryIds(long companyId, long userId)
+		throws PortalException;
+
 	/**
 	 * Returns the audit event with the primary key.
 	 *
@@ -302,4 +306,4 @@ public interface AuditEventLocalService
 	public AuditEvent updateAuditEvent(AuditEvent auditEvent);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:487910468
+// LIFERAY-SERVICE-BUILDER-HASH:1130307966

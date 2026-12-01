@@ -252,6 +252,14 @@ public class AuditEventLocalServiceWrapper
 		return _auditEventLocalService.getActionableDynamicQuery();
 	}
 
+	@Override
+	public long[] getAdministeredAccountEntryIds(long companyId, long userId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		return _auditEventLocalService.getAdministeredAccountEntryIds(
+			companyId, userId);
+	}
+
 	/**
 	 * Returns the audit event with the primary key.
 	 *
@@ -446,4 +454,4 @@ public class AuditEventLocalServiceWrapper
 	private AuditEventLocalService _auditEventLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:955954474
+// LIFERAY-SERVICE-BUILDER-HASH:1578468723
