@@ -5,7 +5,6 @@
 
 package com.liferay.portal.security.fips.internal.instance.lifecycle;
 
-import com.liferay.expando.kernel.model.ExpandoColumn;
 import com.liferay.expando.kernel.model.ExpandoColumnConstants;
 import com.liferay.expando.kernel.model.ExpandoTable;
 import com.liferay.expando.kernel.service.ExpandoColumnLocalService;
@@ -14,8 +13,10 @@ import com.liferay.portal.instance.lifecycle.BasePortalInstanceLifecycleListener
 import com.liferay.portal.instance.lifecycle.EveryNodeEveryStartup;
 import com.liferay.portal.instance.lifecycle.PortalInstanceLifecycleListener;
 import com.liferay.portal.kernel.dao.orm.ActionableDynamicQuery;
+import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.Property;
 import com.liferay.portal.kernel.dao.orm.PropertyFactoryUtil;
+import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.RememberMeToken;
@@ -94,16 +95,28 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 			return;
 		}
 
-		TransactionInvokerUtil.invoke(
-			_transactionConfig,
-			() -> {
-				_deleteRememberMeTokens(companyId);
-				_deleteTickets(companyId);
+		try {
+			TransactionInvokerUtil.invoke(
+				_transactionConfig,
+				() -> {
+					_deleteRememberMeTokens(companyId);
+					_deleteTickets(companyId);
 
-				_addExpandoColumn(companyId);
+					_addExpandoColumn(companyId);
 
-				return null;
-			});
+					return null;
+				});
+		}
+		catch (Throwable throwable) {
+			if (_hasExpandoColumn(companyId)) {
+
+				// Another node deleted them and added the column first
+
+				return;
+			}
+
+			throw throwable;
+		}
 	}
 
 	private void _deleteTickets(long companyId) throws PortalException {
@@ -131,15 +144,21 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 	}
 
 	private boolean _hasExpandoColumn(long companyId) {
-		ExpandoColumn expandoColumn =
-			_expandoColumnLocalService.getDefaultTableColumn(
-				companyId, Company.class.getName(), _EXPANDO_COLUMN_NAME);
 
-		if (expandoColumn == null) {
-			return false;
+		// Query the database rather than the finder cache, which may not know
+		// yet about a column that another node just added
+
+		DynamicQuery dynamicQuery = _expandoColumnLocalService.dynamicQuery();
+
+		dynamicQuery.add(RestrictionsFactoryUtil.eq("companyId", companyId));
+		dynamicQuery.add(
+			RestrictionsFactoryUtil.eq("name", _EXPANDO_COLUMN_NAME));
+
+		if (_expandoColumnLocalService.dynamicQueryCount(dynamicQuery) > 0) {
+			return true;
 		}
 
-		return true;
+		return false;
 	}
 
 	private static final String _EXPANDO_COLUMN_NAME =
