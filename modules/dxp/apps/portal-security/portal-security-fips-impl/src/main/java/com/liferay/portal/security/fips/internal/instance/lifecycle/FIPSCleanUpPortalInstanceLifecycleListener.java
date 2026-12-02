@@ -23,6 +23,8 @@ import com.liferay.portal.kernel.model.RememberMeToken;
 import com.liferay.portal.kernel.model.Ticket;
 import com.liferay.portal.kernel.model.TicketConstants;
 import com.liferay.portal.kernel.security.fips.FIPSApplicationStateMachineUtil;
+import com.liferay.portal.kernel.security.fips.FIPSAuditEvent;
+import com.liferay.portal.kernel.security.fips.FIPSAuditUtil;
 import com.liferay.portal.kernel.service.RememberMeTokenLocalService;
 import com.liferay.portal.kernel.service.TicketLocalService;
 import com.liferay.portal.kernel.transaction.Propagation;
@@ -75,7 +77,7 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 			ExpandoColumnConstants.BOOLEAN);
 	}
 
-	private void _deleteRememberMeTokens(long companyId)
+	private long _deleteRememberMeTokens(long companyId)
 		throws PortalException {
 
 		ActionableDynamicQuery actionableDynamicQuery =
@@ -87,7 +89,11 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 				_rememberMeTokenLocalService.deleteRememberMeToken(
 					rememberMeToken));
 
+		long rememberMeTokensCount = actionableDynamicQuery.performCount();
+
 		actionableDynamicQuery.performActions();
+
+		return rememberMeTokensCount;
 	}
 
 	private void _deleteSignInTokens(long companyId) throws Throwable {
@@ -95,12 +101,20 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 			return;
 		}
 
+		FIPSAuditEvent fipsAuditEvent = new FIPSAuditEvent(
+			"sign-in-tokens-deleted", FIPSAuditEvent.Severity.INFO);
+
+		fipsAuditEvent.put("company-id", companyId);
+
 		try {
 			TransactionInvokerUtil.invoke(
 				_transactionConfig,
 				() -> {
-					_deleteRememberMeTokens(companyId);
-					_deleteTickets(companyId);
+					fipsAuditEvent.put(
+						"deleted-remember-me-tokens-count",
+						_deleteRememberMeTokens(companyId));
+					fipsAuditEvent.put(
+						"deleted-tickets-count", _deleteTickets(companyId));
 
 					_addExpandoColumn(companyId);
 
@@ -117,9 +131,11 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 
 			throw throwable;
 		}
+
+		FIPSAuditUtil.write(fipsAuditEvent);
 	}
 
-	private void _deleteTickets(long companyId) throws PortalException {
+	private long _deleteTickets(long companyId) throws PortalException {
 		ActionableDynamicQuery actionableDynamicQuery =
 			_ticketLocalService.getActionableDynamicQuery();
 
@@ -140,7 +156,11 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 		actionableDynamicQuery.setPerformActionMethod(
 			(Ticket ticket) -> _ticketLocalService.deleteTicket(ticket));
 
+		long ticketsCount = actionableDynamicQuery.performCount();
+
 		actionableDynamicQuery.performActions();
+
+		return ticketsCount;
 	}
 
 	private boolean _hasExpandoColumn(long companyId) {
