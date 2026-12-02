@@ -41,12 +41,16 @@ import com.liferay.portal.security.audit.AuditMessageProcessor;
 import com.liferay.portal.security.audit.configuration.AuditConfiguration;
 import com.liferay.portal.security.audit.constants.AuditEventConstants;
 import com.liferay.portal.security.audit.event.generators.constants.EventTypes;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 
 import org.junit.After;
@@ -95,19 +99,28 @@ public class DefaultAuditRouterTest {
 	@Test
 	public void testRoute() throws Exception {
 		_testRoute(
-			User.class.getName(), "AI_HUB", "ADD", "AI_HUB", "ai_hub.user.add",
-			"user");
+			Map.Entry.class.getName(), null, "ADD", "add",
+			AuditEventConstants.CONTEXT_NAME_INSTANCE, "instance.map_entry.add",
+			"map_entry", "Normalized resource type Map$Entry to map_entry");
 		_testRoute(
-			User.class.getName(), null, "LOGIN",
+			User.class.getName(), "AI_HUB", "ADD", "add", "AI_HUB",
+			"ai_hub.user.add", "user", null);
+		_testRoute(
+			User.class.getName(), null, "LOGIN", "login",
 			AuditEventConstants.CONTEXT_NAME_INSTANCE, "instance.user.login",
-			"user");
+			"user", null);
 		_testRoute(
-			User.class.getName(), null, StringPool.BLANK,
+			User.class.getName(), null, "LOGIN-FAILURE", "login_failure",
+			AuditEventConstants.CONTEXT_NAME_INSTANCE,
+			"instance.user.login_failure", "user",
+			"Normalized action LOGIN-FAILURE to login_failure");
+		_testRoute(
+			User.class.getName(), null, StringPool.BLANK, "unknown",
 			AuditEventConstants.CONTEXT_NAME_INSTANCE, "instance.user.unknown",
-			"user");
+			"user", null);
 		_testRoute(
-			null, null, "ADD", AuditEventConstants.CONTEXT_NAME_INSTANCE,
-			"instance.unknown.add", "unknown");
+			null, null, "ADD", "add", AuditEventConstants.CONTEXT_NAME_INSTANCE,
+			"instance.unknown.add", "unknown", null);
 
 		AuditMessage auditMessage = _getAuditMessage(
 			RandomTestUtil.randomString(), null, "ASSIGN",
@@ -117,6 +130,7 @@ public class DefaultAuditRouterTest {
 
 		_auditRouter.route(auditMessage);
 
+		Assert.assertEquals("assign", auditMessage.getAction());
 		Assert.assertEquals(
 			"instance.organization.assign", auditMessage.getResourceAction());
 		Assert.assertEquals("organization", auditMessage.getResourceType());
@@ -276,6 +290,10 @@ public class DefaultAuditRouterTest {
 		_testRouteWhenAuditIsDisabled();
 		_testRouteWhenFeatureFlagIsDisabled();
 
+		_testRouteWithInvalidAuditMessage(
+			"Submit", "Action Submit does not match format \"[a-z0-9_]+\"",
+			null, null);
+
 		String action = RandomTestUtil.randomString();
 
 		_testRouteWithInvalidAuditMessage(
@@ -283,14 +301,6 @@ public class DefaultAuditRouterTest {
 			"Action " + action +
 				" does not match resource action ai_hub.prompt.submit",
 			"ai_hub.prompt.submit", null);
-
-		String resourceType = RandomTestUtil.randomString();
-
-		_testRouteWithInvalidAuditMessage(
-			null,
-			"Resource type " + resourceType +
-				" does not match resource action ai_hub.prompt.submit",
-			"ai_hub.prompt.submit", resourceType);
 
 		String resourceAction = RandomTestUtil.randomString();
 
@@ -300,6 +310,19 @@ public class DefaultAuditRouterTest {
 				"Resource action ", resourceAction, " does not match format ",
 				"\"<contextName>.<resourceType>.<action>\""),
 			resourceAction, null);
+
+		String resourceType = RandomTestUtil.randomString();
+
+		_testRouteWithInvalidAuditMessage(
+			null,
+			"Resource type " + resourceType +
+				" does not match resource action ai_hub.prompt.submit",
+			"ai_hub.prompt.submit", resourceType);
+
+		_testRouteWithInvalidAuditMessage(
+			null,
+			"Resource type Organization does not match format \"[a-z0-9_]+\"",
+			null, "Organization");
 	}
 
 	private AuditMessage _getAuditMessage(
@@ -315,16 +338,40 @@ public class DefaultAuditRouterTest {
 
 	private void _testRoute(
 			String className, String contextName, String eventType,
-			String expectedContextName, String expectedResourceAction,
-			String expectedResourceType)
+			String expectedAction, String expectedContextName,
+			String expectedResourceAction, String expectedResourceType,
+			String expectedWarningMessage)
 		throws Exception {
 
 		AuditMessage auditMessage = _getAuditMessage(
 			className, contextName, eventType, RandomTestUtil.randomLong());
 
-		_auditRouter.route(auditMessage);
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.portal.security.audit.router.internal." +
+					"DefaultAuditRouter",
+				LoggerTestUtil.WARN)) {
+
+			_auditRouter.route(auditMessage);
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			if (expectedWarningMessage == null) {
+				Assert.assertEquals(
+					logEntries.toString(), 0, logEntries.size());
+			}
+			else {
+				LogEntry logEntry = logEntries.get(0);
+
+				Assert.assertEquals(
+					expectedWarningMessage, logEntry.getMessage());
+
+				Assert.assertEquals(
+					logEntries.toString(), 1, logEntries.size());
+			}
+		}
 
 		Assert.assertTrue(_auditMessages.contains(auditMessage));
+		Assert.assertEquals(expectedAction, auditMessage.getAction());
 		Assert.assertEquals(expectedContextName, auditMessage.getContextName());
 		Assert.assertEquals(
 			expectedResourceAction, auditMessage.getResourceAction());
