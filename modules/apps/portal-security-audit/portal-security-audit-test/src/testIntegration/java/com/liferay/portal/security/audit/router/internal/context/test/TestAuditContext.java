@@ -7,7 +7,9 @@ package com.liferay.portal.security.audit.router.internal.context.test;
 
 import com.liferay.portal.security.audit.context.AuditContext;
 import com.liferay.portal.security.audit.context.AuditDeliveryPath;
+import com.liferay.portal.security.audit.context.AuditFieldDataType;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -16,18 +18,27 @@ import java.util.Set;
 public class TestAuditContext implements AuditContext {
 
 	public TestAuditContext(
+		Map<String, AuditFieldDataType> additionalInfoAuditFieldDataTypes,
 		Set<AuditDeliveryPath> defaultAuditDeliveryPaths,
 		int maximumRetentionDays, int minimumRetentionDays,
 		String oAuth2ScopeName,
 		Set<AuditDeliveryPath> qualifyingAuditDeliveryPaths,
 		Set<String> resourceActions) {
 
+		_additionalInfoAuditFieldDataTypes = additionalInfoAuditFieldDataTypes;
 		_defaultAuditDeliveryPaths = defaultAuditDeliveryPaths;
 		_maximumRetentionDays = maximumRetentionDays;
 		_minimumRetentionDays = minimumRetentionDays;
 		_oAuth2ScopeName = oAuth2ScopeName;
 		_qualifyingAuditDeliveryPaths = qualifyingAuditDeliveryPaths;
 		_resourceActions = resourceActions;
+	}
+
+	@Override
+	public Map<String, AuditFieldDataType>
+		getAdditionalInfoAuditFieldDataTypes() {
+
+		return _additionalInfoAuditFieldDataTypes;
 	}
 
 	@Override
@@ -60,6 +71,8 @@ public class TestAuditContext implements AuditContext {
 		return _resourceActions;
 	}
 
+	private final Map<String, AuditFieldDataType>
+		_additionalInfoAuditFieldDataTypes;
 	private final Set<AuditDeliveryPath> _defaultAuditDeliveryPaths;
 	private final int _maximumRetentionDays;
 	private final int _minimumRetentionDays;

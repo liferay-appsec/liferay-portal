@@ -86,6 +86,7 @@ public class DefaultAuditRouterTest {
 		_auditContextServiceRegistration = bundleContext.registerService(
 			AuditContext.class,
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 730, 30,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.emptySet()),

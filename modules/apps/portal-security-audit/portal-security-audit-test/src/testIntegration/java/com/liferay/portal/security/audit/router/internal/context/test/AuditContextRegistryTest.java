@@ -16,6 +16,7 @@ import com.liferay.portal.security.audit.constants.AuditEventConstants;
 import com.liferay.portal.security.audit.context.AuditContext;
 import com.liferay.portal.security.audit.context.AuditContextRegistry;
 import com.liferay.portal.security.audit.context.AuditDeliveryPath;
+import com.liferay.portal.security.audit.context.AuditFieldDataType;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
@@ -53,6 +54,9 @@ public class AuditContextRegistryTest {
 		AuditContext auditContext = _auditContextRegistry.getAuditContext(
 			AuditEventConstants.CONTEXT_NAME_INSTANCE);
 
+		Assert.assertEquals(
+			Collections.emptyMap(),
+			auditContext.getAdditionalInfoAuditFieldDataTypes());
 		Assert.assertEquals(
 			Collections.singleton(AuditDeliveryPath.DATABASE),
 			auditContext.getDefaultAuditDeliveryPaths());
@@ -112,17 +116,20 @@ public class AuditContextRegistryTest {
 			"Name does not match pattern [A-Z0-9_]+");
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
-				Collections.emptySet(), 30, 30, RandomTestUtil.randomString(),
-				Collections.emptySet(), Collections.emptySet()),
+				Collections.emptyMap(), Collections.emptySet(), 30, 30,
+				RandomTestUtil.randomString(), Collections.emptySet(),
+				Collections.emptySet()),
 			name, "No default delivery path");
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 29, 30,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.emptySet()),
 			name, "Maximum retention is less than minimum retention");
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 0,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.emptySet()),
@@ -130,6 +137,7 @@ public class AuditContextRegistryTest {
 
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 30,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.singleton("instance.user.add")),
@@ -139,6 +147,7 @@ public class AuditContextRegistryTest {
 				StringUtil.toLowerCase(name), "."));
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 30,
 				RandomTestUtil.randomString(),
 				Collections.singleton(AuditDeliveryPath.FILESYSTEM),
@@ -146,14 +155,25 @@ public class AuditContextRegistryTest {
 			name, "No default delivery path is qualifying");
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 30, null,
 				Collections.emptySet(), Collections.emptySet()),
 			name, "OAuth 2 scope name is null");
+		_testGetAuditContextWithInvalidAuditContext(
+			new TestAuditContext(
+				Collections.singletonMap(
+					"userId",
+					RandomTestUtil.randomEnum(AuditFieldDataType.class)),
+				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 30,
+				RandomTestUtil.randomString(), Collections.emptySet(),
+				Collections.emptySet()),
+			name, "Additional info field userId is a baseline field");
 
 		String reason = RandomTestUtil.randomString();
 
 		_testGetAuditContextWithInvalidAuditContext(
 			new TestAuditContext(
+				Collections.emptyMap(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 30, 30,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.emptySet()) {
@@ -169,6 +189,9 @@ public class AuditContextRegistryTest {
 
 	private AuditContext _getAuditContext(String name) {
 		return new TestAuditContext(
+			Collections.singletonMap(
+				RandomTestUtil.randomString(),
+				RandomTestUtil.randomEnum(AuditFieldDataType.class)),
 			Collections.singleton(AuditDeliveryPath.DATABASE), 730, 30,
 			RandomTestUtil.randomString(),
 			SetUtil.fromArray(
