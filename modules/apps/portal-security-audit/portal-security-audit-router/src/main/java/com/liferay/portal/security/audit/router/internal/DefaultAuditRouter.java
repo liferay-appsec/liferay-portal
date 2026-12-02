@@ -16,6 +16,8 @@ import com.liferay.portal.kernel.audit.AuditException;
 import com.liferay.portal.kernel.audit.AuditMessage;
 import com.liferay.portal.kernel.audit.AuditRouter;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
+import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
@@ -23,12 +25,15 @@ import com.liferay.portal.kernel.model.CompanyConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.security.audit.AuditMessageProcessor;
 import com.liferay.portal.security.audit.configuration.AuditConfiguration;
 import com.liferay.portal.security.audit.constants.AuditEventConstants;
+import com.liferay.portal.security.audit.context.AuditContext;
 import com.liferay.portal.security.audit.context.AuditContextRegistry;
+import com.liferay.portal.security.audit.context.AuditFieldDataType;
 import com.liferay.portal.security.audit.event.generators.constants.EventTypes;
 import com.liferay.portal.security.audit.router.internal.constants.AuditConstants;
 
@@ -153,9 +158,17 @@ public class DefaultAuditRouter implements AuditRouter {
 
 		String contextName = auditMessage.getContextName();
 
-		if (_auditContextRegistry.getAuditContext(contextName) == null) {
+		AuditContext auditContext = _auditContextRegistry.getAuditContext(
+			contextName);
+
+		if (auditContext == null) {
 			throw new AuditException(
 				"Audit context " + contextName + " is not registered");
+		}
+
+		if (!contextName.equals(AuditEventConstants.CONTEXT_NAME_INSTANCE)) {
+			_validateAdditionalInfo(
+				auditMessage.getAdditionalInfo(), auditContext);
 		}
 
 		if (Validator.isNull(auditMessage.getRoles()) &&
@@ -224,6 +237,43 @@ public class DefaultAuditRouter implements AuditRouter {
 				resourceType, StringPool.PERIOD, action));
 	}
 
+	private void _validateAdditionalInfo(
+			JSONObject additionalInfoJSONObject, AuditContext auditContext)
+		throws AuditException {
+
+		if (additionalInfoJSONObject == null) {
+			return;
+		}
+
+		Map<String, AuditFieldDataType> additionalInfoAuditFieldDataTypes =
+			auditContext.getAdditionalInfoAuditFieldDataTypes();
+
+		for (String key : additionalInfoJSONObject.keySet()) {
+			if (AuditConstants.baselineFieldNames.contains(key)) {
+				throw new AuditException(
+					"Additional info field " + key + " is a baseline field");
+			}
+
+			AuditFieldDataType auditFieldDataType =
+				additionalInfoAuditFieldDataTypes.get(key);
+
+			if ((auditFieldDataType == null) ||
+				additionalInfoJSONObject.isNull(key)) {
+
+				continue;
+			}
+
+			Class<?> clazz = _auditFieldDataTypeClasses.get(auditFieldDataType);
+
+			if (!clazz.isInstance(additionalInfoJSONObject.get(key))) {
+				throw new AuditException(
+					StringBundler.concat(
+						"Additional info field ", key, " is not of type ",
+						auditFieldDataType));
+			}
+		}
+	}
+
 	private void _validateResourceAction(
 			String contextName, String resourceAction)
 		throws AuditException {
@@ -251,6 +301,19 @@ public class DefaultAuditRouter implements AuditRouter {
 	private static final Log _log = LogFactoryUtil.getLog(
 		DefaultAuditRouter.class);
 
+	private static final Map<AuditFieldDataType, Class<?>>
+		_auditFieldDataTypeClasses =
+			HashMapBuilder.<AuditFieldDataType, Class<?>>put(
+				AuditFieldDataType.ARRAY, JSONArray.class
+			).put(
+				AuditFieldDataType.BOOLEAN, Boolean.class
+			).put(
+				AuditFieldDataType.NUMBER, Number.class
+			).put(
+				AuditFieldDataType.OBJECT, JSONObject.class
+			).put(
+				AuditFieldDataType.STRING, String.class
+			).build();
 	private static final Pattern _resourceActionPattern = Pattern.compile(
 		"[a-z0-9_]+\\.[a-z0-9_]+\\.[a-z0-9_]+");
 
