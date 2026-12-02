@@ -19,8 +19,11 @@ import com.liferay.portal.security.audit.constants.AuditEventConstants;
 import com.liferay.portal.security.audit.context.AuditContext;
 import com.liferay.portal.security.audit.context.AuditContextRegistry;
 import com.liferay.portal.security.audit.context.AuditDeliveryPath;
+import com.liferay.portal.security.audit.context.AuditFieldDataType;
+import com.liferay.portal.security.audit.router.internal.constants.AuditConstants;
 
 import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -107,6 +110,16 @@ public class AuditContextRegistryImpl implements AuditContextRegistry {
 
 			throw new IllegalArgumentException(
 				"No default delivery path is qualifying");
+		}
+
+		Map<String, AuditFieldDataType> additionalInfoAuditFieldDataTypes =
+			auditContext.getAdditionalInfoAuditFieldDataTypes();
+
+		for (String key : additionalInfoAuditFieldDataTypes.keySet()) {
+			if (AuditConstants.baselineFieldNames.contains(key)) {
+				throw new IllegalArgumentException(
+					"Additional info field " + key + " is a baseline field");
+			}
 		}
 
 		Set<String> resourceActions = auditContext.getResourceActions();

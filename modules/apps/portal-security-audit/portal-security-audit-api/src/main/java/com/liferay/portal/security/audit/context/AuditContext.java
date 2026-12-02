@@ -5,12 +5,20 @@
 
 package com.liferay.portal.security.audit.context;
 
+import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * @author Álvaro Saugar
  */
 public interface AuditContext {
+
+	public default Map<String, AuditFieldDataType>
+		getAdditionalInfoAuditFieldDataTypes() {
+
+		return Collections.emptyMap();
+	}
 
 	public Set<AuditDeliveryPath> getDefaultAuditDeliveryPaths();
 

@@ -5,6 +5,10 @@
 
 package com.liferay.portal.security.audit.router.internal.constants;
 
+import com.liferay.portal.kernel.util.SetUtil;
+
+import java.util.Set;
+
 /**
  * @author Brian Greenwald
  * @author Prathima Shreenath
@@ -12,5 +16,17 @@ package com.liferay.portal.security.audit.router.internal.constants;
 public class AuditConstants {
 
 	public static final String EVENT_TYPES = "eventTypes";
+
+	public static final Set<String> baselineFieldNames = SetUtil.fromArray(
+		"accountEntryId", "action", "additionalInfo", "auditEventId",
+		"className", "classPK", "clientHost", "clientIP", "companyId",
+		"contextName", "correlationId", "createDate", "eventType",
+		"featureContext", "groupId", "httpMethod", "impersonated",
+		"impersonatedUserEmailAddress", "impersonatedUserId",
+		"impersonatedUserName", "message", "objectName", "requestId",
+		"requestIdGenerated", "resourceAction", "resourceType", "roles",
+		"serverName", "serverPort", "sessionID", "sessionId", "timestamp",
+		"userAccountEntryIds", "userAgent", "userEmailAddress", "userId",
+		"userLogin", "userName", "xRequestId");
 
 }
