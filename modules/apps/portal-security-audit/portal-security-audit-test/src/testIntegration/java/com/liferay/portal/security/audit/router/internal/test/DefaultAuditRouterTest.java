@@ -25,6 +25,7 @@ import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
@@ -153,24 +154,26 @@ public class DefaultAuditRouterTest {
 
 		_auditRouter.route(auditMessage);
 
+		Assert.assertEquals("submit", auditMessage.getAction());
 		Assert.assertEquals(
 			"ai_hub.prompt.submit", auditMessage.getResourceAction());
-		Assert.assertNull(auditMessage.getResourceType());
+		Assert.assertEquals("prompt", auditMessage.getResourceType());
 
 		auditMessage = _getAuditMessage(
 			RandomTestUtil.randomString(), RandomTestUtil.randomString(),
 			RandomTestUtil.randomString(), RandomTestUtil.randomLong());
 
-		String resourceType = RandomTestUtil.randomString();
-
+		auditMessage.setAction("submit");
 		auditMessage.setResourceAction("ai_hub.prompt.submit");
-		auditMessage.setResourceType(resourceType);
+		auditMessage.setResourceType("prompt");
 
 		_auditRouter.route(auditMessage);
 
+		Assert.assertTrue(_auditMessages.contains(auditMessage));
+		Assert.assertEquals("submit", auditMessage.getAction());
 		Assert.assertEquals(
 			"ai_hub.prompt.submit", auditMessage.getResourceAction());
-		Assert.assertEquals(resourceType, auditMessage.getResourceType());
+		Assert.assertEquals("prompt", auditMessage.getResourceType());
 
 		_regularRole = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
 		_userGroup = UserGroupTestUtil.addUserGroup();
@@ -270,32 +273,33 @@ public class DefaultAuditRouterTest {
 		Assert.assertNull(auditMessage.getResourceType());
 		Assert.assertNull(auditMessage.getRoles());
 
-		auditMessage = _getAuditMessage(
-			RandomTestUtil.randomString(), null, RandomTestUtil.randomString(),
-			RandomTestUtil.randomLong());
+		_testRouteWhenAuditIsDisabled();
+		_testRouteWhenFeatureFlagIsDisabled();
+
+		String action = RandomTestUtil.randomString();
+
+		_testRouteWithInvalidAuditMessage(
+			action,
+			"Action " + action +
+				" does not match resource action ai_hub.prompt.submit",
+			"ai_hub.prompt.submit", null);
+
+		String resourceType = RandomTestUtil.randomString();
+
+		_testRouteWithInvalidAuditMessage(
+			null,
+			"Resource type " + resourceType +
+				" does not match resource action ai_hub.prompt.submit",
+			"ai_hub.prompt.submit", resourceType);
 
 		String resourceAction = RandomTestUtil.randomString();
 
-		auditMessage.setResourceAction(resourceAction);
-
-		try {
-			_auditRouter.route(auditMessage);
-
-			Assert.fail();
-		}
-		catch (AuditException auditException) {
-			Assert.assertEquals(
-				StringBundler.concat(
-					"Resource action ", resourceAction,
-					" does not match format ",
-					"\"<contextName>.<resourceType>.<action>\""),
-				auditException.getMessage());
-		}
-
-		Assert.assertFalse(_auditMessages.contains(auditMessage));
-
-		_testRouteWhenAuditIsDisabled();
-		_testRouteWhenFeatureFlagIsDisabled();
+		_testRouteWithInvalidAuditMessage(
+			null,
+			StringBundler.concat(
+				"Resource action ", resourceAction, " does not match format ",
+				"\"<contextName>.<resourceType>.<action>\""),
+			resourceAction, null);
 	}
 
 	private AuditMessage _getAuditMessage(
@@ -379,6 +383,26 @@ public class DefaultAuditRouterTest {
 			Assert.assertNull(auditMessage.getResourceType());
 			Assert.assertNull(auditMessage.getRoles());
 		}
+	}
+
+	private void _testRouteWithInvalidAuditMessage(
+			String action, String expectedMessage, String resourceAction,
+			String resourceType)
+		throws Exception {
+
+		AuditMessage auditMessage = _getAuditMessage(
+			RandomTestUtil.randomString(), null, RandomTestUtil.randomString(),
+			RandomTestUtil.randomLong());
+
+		auditMessage.setAction(action);
+		auditMessage.setResourceAction(resourceAction);
+		auditMessage.setResourceType(resourceType);
+
+		AssertUtils.assertFailure(
+			AuditException.class, expectedMessage,
+			() -> _auditRouter.route(auditMessage));
+
+		Assert.assertFalse(_auditMessages.contains(auditMessage));
 	}
 
 	private final List<AuditMessage> _auditMessages = new ArrayList<>();
