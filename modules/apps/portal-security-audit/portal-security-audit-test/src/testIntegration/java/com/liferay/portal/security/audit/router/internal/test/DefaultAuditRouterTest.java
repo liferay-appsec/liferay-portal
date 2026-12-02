@@ -169,24 +169,26 @@ public class DefaultAuditRouterTest {
 
 		_auditRouter.route(auditMessage);
 
+		Assert.assertEquals("submit", auditMessage.getAction());
 		Assert.assertEquals(
 			"ai_hub.prompt.submit", auditMessage.getResourceAction());
-		Assert.assertNull(auditMessage.getResourceType());
+		Assert.assertEquals("prompt", auditMessage.getResourceType());
 
 		auditMessage = _getAuditMessage(
 			RandomTestUtil.randomString(), "AI_HUB",
 			RandomTestUtil.randomString(), RandomTestUtil.randomLong());
 
-		String resourceType = RandomTestUtil.randomString();
-
+		auditMessage.setAction("submit");
 		auditMessage.setResourceAction("ai_hub.prompt.submit");
-		auditMessage.setResourceType(resourceType);
+		auditMessage.setResourceType("prompt");
 
 		_auditRouter.route(auditMessage);
 
+		Assert.assertTrue(_auditMessages.contains(auditMessage));
+		Assert.assertEquals("submit", auditMessage.getAction());
 		Assert.assertEquals(
 			"ai_hub.prompt.submit", auditMessage.getResourceAction());
-		Assert.assertEquals(resourceType, auditMessage.getResourceType());
+		Assert.assertEquals("prompt", auditMessage.getResourceType());
 
 		_regularRole = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
 		_userGroup = UserGroupTestUtil.addUserGroup();
@@ -310,23 +312,34 @@ public class DefaultAuditRouterTest {
 
 		Assert.assertFalse(_auditMessages.contains(auditMessage));
 
+		String action = RandomTestUtil.randomString();
 		String contextName = StringUtil.toUpperCase(
 			RandomTestUtil.randomString());
+		String resourceType = RandomTestUtil.randomString();
 
-		_testRouteWithInvalidContext(
-			contextName, "Audit context " + contextName + " is not registered",
-			null);
-
-		_testRouteWithInvalidContext(
-			"AI_HUB",
+		_testRouteWithInvalidAuditMessage(
+			action, "AI_HUB",
+			"Action " + action +
+				" does not match resource action ai_hub.prompt.submit",
+			"ai_hub.prompt.submit", null);
+		_testRouteWithInvalidAuditMessage(
+			null, "AI_HUB",
 			"Resource action instance.user.add does not belong to audit " +
 				"context AI_HUB",
-			"instance.user.add");
-		_testRouteWithInvalidContext(
-			null,
+			"instance.user.add", null);
+		_testRouteWithInvalidAuditMessage(
+			null, "AI_HUB",
+			"Resource type " + resourceType +
+				" does not match resource action ai_hub.prompt.submit",
+			"ai_hub.prompt.submit", resourceType);
+		_testRouteWithInvalidAuditMessage(
+			null, contextName,
+			"Audit context " + contextName + " is not registered", null, null);
+		_testRouteWithInvalidAuditMessage(
+			null, null,
 			"Resource action ai_hub.prompt.submit does not belong to audit " +
 				"context INSTANCE",
-			"ai_hub.prompt.submit");
+			"ai_hub.prompt.submit", null);
 
 		_testRouteWhenAuditIsDisabled();
 		_testRouteWhenFeatureFlagIsDisabled();
@@ -427,15 +440,18 @@ public class DefaultAuditRouterTest {
 		}
 	}
 
-	private void _testRouteWithInvalidContext(
-			String contextName, String expectedMessage, String resourceAction)
+	private void _testRouteWithInvalidAuditMessage(
+			String action, String contextName, String expectedMessage,
+			String resourceAction, String resourceType)
 		throws Exception {
 
 		AuditMessage auditMessage = _getAuditMessage(
 			User.class.getName(), contextName, EventTypes.ADD,
 			RandomTestUtil.randomLong());
 
+		auditMessage.setAction(action);
 		auditMessage.setResourceAction(resourceAction);
+		auditMessage.setResourceType(resourceType);
 
 		try {
 			_auditRouter.route(auditMessage);
