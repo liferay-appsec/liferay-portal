@@ -25,6 +25,7 @@ import com.liferay.portal.kernel.security.fips.FIPSApplicationStateMachineUtil;
 import com.liferay.portal.kernel.service.RememberMeTokenLocalService;
 import com.liferay.portal.kernel.service.TicketLocalService;
 import com.liferay.portal.kernel.transaction.Propagation;
+import com.liferay.portal.kernel.transaction.TransactionCommitCallbackUtil;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 
@@ -41,12 +42,22 @@ public class FIPSCleanUpPortalInstanceLifecycleListener
 
 	@Override
 	public void portalInstanceRegistered(Company company) throws Exception {
-		try {
-			_deleteSignInTokens(company.getCompanyId());
-		}
-		catch (Throwable throwable) {
-			FIPSApplicationStateMachineUtil.error("Cleanup", throwable);
-		}
+
+		// Run after the registration commits, so the cleanup never waits on
+		// locks that other listeners hold and a failure rolls back only the
+		// cleanup
+
+		TransactionCommitCallbackUtil.registerCallback(
+			() -> {
+				try {
+					_deleteSignInTokens(company.getCompanyId());
+				}
+				catch (Throwable throwable) {
+					FIPSApplicationStateMachineUtil.error("Cleanup", throwable);
+				}
+
+				return null;
+			});
 	}
 
 	private void _addExpandoColumn(long companyId) throws PortalException {
