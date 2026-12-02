@@ -189,6 +189,19 @@ public class DefaultAuditRouter implements AuditRouter {
 		if (Validator.isNotNull(resourceAction)) {
 			_validateResourceAction(contextName, resourceAction);
 
+			String[] segments = StringUtil.split(
+				resourceAction, CharPool.PERIOD);
+
+			_validateResourceActionSegment(
+				"Action", resourceAction, segments[2],
+				auditMessage.getAction());
+			_validateResourceActionSegment(
+				"Resource type", resourceAction, segments[1],
+				auditMessage.getResourceType());
+
+			auditMessage.setAction(segments[2]);
+			auditMessage.setResourceType(segments[1]);
+
 			return;
 		}
 
@@ -245,6 +258,18 @@ public class DefaultAuditRouter implements AuditRouter {
 				StringBundler.concat(
 					"Resource action ", resourceAction,
 					" does not belong to audit context ", contextName));
+		}
+	}
+
+	private void _validateResourceActionSegment(
+			String name, String resourceAction, String segment, String value)
+		throws AuditException {
+
+		if (Validator.isNotNull(value) && !value.equals(segment)) {
+			throw new AuditException(
+				StringBundler.concat(
+					name, StringPool.SPACE, value,
+					" does not match resource action ", resourceAction));
 		}
 	}
 
