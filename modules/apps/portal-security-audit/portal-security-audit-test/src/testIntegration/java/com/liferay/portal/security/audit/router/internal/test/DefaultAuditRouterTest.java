@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.audit.AuditException;
 import com.liferay.portal.kernel.audit.AuditMessage;
 import com.liferay.portal.kernel.audit.AuditRouter;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
+import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
 import com.liferay.portal.kernel.model.Group;
@@ -25,6 +26,7 @@ import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
@@ -35,6 +37,7 @@ import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserGroupTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.security.audit.AuditMessageProcessor;
@@ -42,6 +45,7 @@ import com.liferay.portal.security.audit.configuration.AuditConfiguration;
 import com.liferay.portal.security.audit.constants.AuditEventConstants;
 import com.liferay.portal.security.audit.context.AuditContext;
 import com.liferay.portal.security.audit.context.AuditDeliveryPath;
+import com.liferay.portal.security.audit.context.AuditFieldDataType;
 import com.liferay.portal.security.audit.event.generators.constants.EventTypes;
 import com.liferay.portal.security.audit.router.internal.context.test.TestAuditContext;
 import com.liferay.portal.test.rule.FeatureFlag;
@@ -86,7 +90,17 @@ public class DefaultAuditRouterTest {
 		_auditContextServiceRegistration = bundleContext.registerService(
 			AuditContext.class,
 			new TestAuditContext(
-				Collections.emptyMap(),
+				HashMapBuilder.put(
+					"array", AuditFieldDataType.ARRAY
+				).put(
+					"boolean", AuditFieldDataType.BOOLEAN
+				).put(
+					"number", AuditFieldDataType.NUMBER
+				).put(
+					"object", AuditFieldDataType.OBJECT
+				).put(
+					"string", AuditFieldDataType.STRING
+				).build(),
 				Collections.singleton(AuditDeliveryPath.DATABASE), 730, 30,
 				RandomTestUtil.randomString(), Collections.emptySet(),
 				Collections.emptySet()),
@@ -288,46 +302,91 @@ public class DefaultAuditRouterTest {
 		Assert.assertNull(auditMessage.getRoles());
 
 		auditMessage = _getAuditMessage(
+			RandomTestUtil.randomString(), "AI_HUB",
+			RandomTestUtil.randomString(), RandomTestUtil.randomLong());
+
+		auditMessage.setAdditionalInfo(
+			JSONUtil.put(
+				"array", JSONUtil.putAll(RandomTestUtil.randomString())
+			).put(
+				"boolean", RandomTestUtil.randomBoolean()
+			).put(
+				"number", RandomTestUtil.randomInt()
+			).put(
+				"object", JSONUtil.put("userId", RandomTestUtil.randomLong())
+			).put(
+				"string", RandomTestUtil.randomString()
+			).put(
+				RandomTestUtil.randomString(), RandomTestUtil.randomLong()
+			));
+
+		_auditRouter.route(auditMessage);
+
+		Assert.assertTrue(_auditMessages.contains(auditMessage));
+
+		auditMessage = _getAuditMessage(
+			RandomTestUtil.randomString(), "AI_HUB",
+			RandomTestUtil.randomString(), RandomTestUtil.randomLong());
+
+		auditMessage.setAdditionalInfo(
+			JSONFactoryUtil.createJSONObject("{\"number\": null}"));
+
+		_auditRouter.route(auditMessage);
+
+		Assert.assertTrue(_auditMessages.contains(auditMessage));
+
+		auditMessage = _getAuditMessage(
 			RandomTestUtil.randomString(), null, RandomTestUtil.randomString(),
 			RandomTestUtil.randomLong());
 
-		String resourceAction = RandomTestUtil.randomString();
+		auditMessage.setAdditionalInfo(
+			JSONUtil.put("userId", RandomTestUtil.randomLong()));
 
-		auditMessage.setResourceAction(resourceAction);
+		_auditRouter.route(auditMessage);
 
-		try {
-			_auditRouter.route(auditMessage);
-
-			Assert.fail();
-		}
-		catch (AuditException auditException) {
-			Assert.assertEquals(
-				StringBundler.concat(
-					"Resource action ", resourceAction,
-					" does not match format ",
-					"\"<contextName>.<resourceType>.<action>\""),
-				auditException.getMessage());
-		}
-
-		Assert.assertFalse(_auditMessages.contains(auditMessage));
+		Assert.assertTrue(_auditMessages.contains(auditMessage));
 
 		String contextName = StringUtil.toUpperCase(
 			RandomTestUtil.randomString());
+		String resourceAction = RandomTestUtil.randomString();
 
-		_testRouteWithInvalidContext(
-			contextName, "Audit context " + contextName + " is not registered",
-			null);
-
-		_testRouteWithInvalidContext(
-			"AI_HUB",
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("array", RandomTestUtil.randomString()), "AI_HUB",
+			"Additional info field array is not of type ARRAY", null);
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("boolean", RandomTestUtil.randomString()), "AI_HUB",
+			"Additional info field boolean is not of type BOOLEAN", null);
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("number", RandomTestUtil.randomString()), "AI_HUB",
+			"Additional info field number is not of type NUMBER", null);
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("object", RandomTestUtil.randomString()), "AI_HUB",
+			"Additional info field object is not of type OBJECT", null);
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("string", RandomTestUtil.randomInt()), "AI_HUB",
+			"Additional info field string is not of type STRING", null);
+		_testRouteWithInvalidAuditMessage(
+			JSONUtil.put("timestamp", RandomTestUtil.randomString()), "AI_HUB",
+			"Additional info field timestamp is a baseline field", null);
+		_testRouteWithInvalidAuditMessage(
+			null, "AI_HUB",
 			"Resource action instance.user.add does not belong to audit " +
 				"context AI_HUB",
 			"instance.user.add");
-		_testRouteWithInvalidContext(
-			null,
+		_testRouteWithInvalidAuditMessage(
+			null, contextName,
+			"Audit context " + contextName + " is not registered", null);
+		_testRouteWithInvalidAuditMessage(
+			null, null,
 			"Resource action ai_hub.prompt.submit does not belong to audit " +
 				"context INSTANCE",
 			"ai_hub.prompt.submit");
+		_testRouteWithInvalidAuditMessage(
+			null, null,
+			StringBundler.concat(
+				"Resource action ", resourceAction, " does not match format ",
+				"\"<contextName>.<resourceType>.<action>\""),
+			resourceAction);
 
 		_testRouteWhenAuditIsDisabled();
 		_testRouteWhenFeatureFlagIsDisabled();
@@ -425,27 +484,39 @@ public class DefaultAuditRouterTest {
 
 			Assert.assertTrue(_auditMessages.contains(auditMessage));
 			Assert.assertEquals(contextName, auditMessage.getContextName());
+
+			auditMessage = _getAuditMessage(
+				RandomTestUtil.randomString(), "AI_HUB",
+				RandomTestUtil.randomString(), _user.getUserId());
+
+			auditMessage.setAdditionalInfo(
+				JSONUtil.put(
+					"number", RandomTestUtil.randomString()
+				).put(
+					"userId", RandomTestUtil.randomLong()
+				));
+
+			_auditRouter.route(auditMessage);
+
+			Assert.assertTrue(_auditMessages.contains(auditMessage));
 		}
 	}
 
-	private void _testRouteWithInvalidContext(
-			String contextName, String expectedMessage, String resourceAction)
+	private void _testRouteWithInvalidAuditMessage(
+			JSONObject additionalInfoJSONObject, String contextName,
+			String expectedMessage, String resourceAction)
 		throws Exception {
 
 		AuditMessage auditMessage = _getAuditMessage(
-			User.class.getName(), contextName, EventTypes.ADD,
-			RandomTestUtil.randomLong());
+			RandomTestUtil.randomString(), contextName,
+			RandomTestUtil.randomString(), RandomTestUtil.randomLong());
 
+		auditMessage.setAdditionalInfo(additionalInfoJSONObject);
 		auditMessage.setResourceAction(resourceAction);
 
-		try {
-			_auditRouter.route(auditMessage);
-
-			Assert.fail();
-		}
-		catch (AuditException auditException) {
-			Assert.assertEquals(expectedMessage, auditException.getMessage());
-		}
+		AssertUtils.assertFailure(
+			AuditException.class, expectedMessage,
+			() -> _auditRouter.route(auditMessage));
 
 		Assert.assertFalse(_auditMessages.contains(auditMessage));
 	}
