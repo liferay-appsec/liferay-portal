@@ -1,0 +1,180 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.portal.security.fips.internal.instance.lifecycle.test;
+
+import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.expando.kernel.model.ExpandoColumn;
+import com.liferay.expando.kernel.service.ExpandoColumnLocalService;
+import com.liferay.expando.kernel.service.ExpandoTableLocalService;
+import com.liferay.portal.instance.lifecycle.PortalInstanceLifecycleListener;
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.RememberMeToken;
+import com.liferay.portal.kernel.model.Ticket;
+import com.liferay.portal.kernel.model.TicketConstants;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.service.RememberMeTokenLocalService;
+import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.TicketLocalService;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.CompanyTestUtil;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.Time;
+import com.liferay.portal.security.fips.test.util.FIPSTestUtil;
+import com.liferay.portal.test.rule.Inject;
+import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+
+import java.util.Date;
+import java.util.List;
+
+import org.junit.Assert;
+import org.junit.ClassRule;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * @author Manuele Castro
+ */
+@RunWith(Arquillian.class)
+public class FIPSCleanUpPortalInstanceLifecycleListenerTest {
+
+	@ClassRule
+	@Rule
+	public static final AggregateTestRule aggregateTestRule =
+		new LiferayIntegrationTestRule();
+
+	@Test
+	public void testPortalInstanceRegistered() throws Exception {
+		_company = CompanyTestUtil.addCompany();
+
+		// In FIPS mode, registering the company already cleaned it up
+
+		ExpandoColumn expandoColumn =
+			_expandoColumnLocalService.getDefaultTableColumn(
+				_company.getCompanyId(), Company.class.getName(),
+				"fipsSignInTokensDeleted");
+
+		if (expandoColumn != null) {
+			_expandoColumnLocalService.deleteColumn(expandoColumn);
+		}
+
+		User user = UserTestUtil.addUser(_company);
+
+		RememberMeToken rememberMeToken = _addRememberMeToken(user);
+
+		Ticket emailAddressTicket = _addTicket(
+			TicketConstants.TYPE_EMAIL_ADDRESS, user);
+		Ticket impersonateTicket = _addTicket(
+			TicketConstants.TYPE_IMPERSONATE, user);
+		Ticket onDemandAdminLoginTicket = _addTicket(
+			TicketConstants.TYPE_ON_DEMAND_ADMIN_LOGIN, user);
+		Ticket onDemandUserLoginTicket = _addTicket(
+			TicketConstants.TYPE_ON_DEMAND_USER_LOGIN, user);
+		Ticket passwordTicket = _addTicket(TicketConstants.TYPE_PASSWORD, user);
+
+		_portalInstanceRegistered();
+
+		Assert.assertNull(
+			_rememberMeTokenLocalService.fetchRememberMeToken(
+				rememberMeToken.getRememberMeTokenId()));
+
+		Assert.assertNotNull(
+			_ticketLocalService.fetchTicket(emailAddressTicket.getTicketId()));
+		Assert.assertNull(
+			_ticketLocalService.fetchTicket(impersonateTicket.getTicketId()));
+		Assert.assertNull(
+			_ticketLocalService.fetchTicket(
+				onDemandAdminLoginTicket.getTicketId()));
+		Assert.assertNull(
+			_ticketLocalService.fetchTicket(
+				onDemandUserLoginTicket.getTicketId()));
+		Assert.assertNull(
+			_ticketLocalService.fetchTicket(passwordTicket.getTicketId()));
+
+		List<JSONObject> jsonObjects =
+			FIPSTestUtil.getAuditLogFieldsJSONObjects(
+				_company.getCompanyId(), "sign-in-tokens-deleted");
+
+		Assert.assertEquals(jsonObjects.toString(), 1, jsonObjects.size());
+
+		JSONObject jsonObject = jsonObjects.get(0);
+
+		Assert.assertEquals(
+			1, jsonObject.getLong("deleted-remember-me-tokens-count"));
+		Assert.assertEquals(4, jsonObject.getLong("deleted-tickets-count"));
+
+		rememberMeToken = _addRememberMeToken(user);
+		passwordTicket = _addTicket(TicketConstants.TYPE_PASSWORD, user);
+
+		_portalInstanceRegistered();
+
+		Assert.assertNotNull(
+			_rememberMeTokenLocalService.fetchRememberMeToken(
+				rememberMeToken.getRememberMeTokenId()));
+		Assert.assertNotNull(
+			_ticketLocalService.fetchTicket(passwordTicket.getTicketId()));
+
+		jsonObjects = FIPSTestUtil.getAuditLogFieldsJSONObjects(
+			_company.getCompanyId(), "sign-in-tokens-deleted");
+
+		Assert.assertEquals(jsonObjects.toString(), 1, jsonObjects.size());
+	}
+
+	private RememberMeToken _addRememberMeToken(User user) throws Exception {
+		return _rememberMeTokenLocalService.addRememberMeToken(
+			_company.getCompanyId(), user.getUserId(),
+			new Date(System.currentTimeMillis() + Time.DAY),
+			value -> {
+			});
+	}
+
+	private Ticket _addTicket(int type, User user) {
+		return _ticketLocalService.addTicket(
+			_company.getCompanyId(), User.class.getName(), user.getUserId(),
+			type, user.getEmailAddress(), null,
+			new Date(System.currentTimeMillis() + Time.DAY),
+			new ServiceContext());
+	}
+
+	private void _portalInstanceRegistered() throws Exception {
+		PortalInstanceLifecycleListener portalInstanceLifecycleListener =
+			FIPSTestUtil.createFIPSCleanUpPortalInstanceLifecycleListener();
+
+		ReflectionTestUtil.setFieldValue(
+			portalInstanceLifecycleListener, "_expandoColumnLocalService",
+			_expandoColumnLocalService);
+		ReflectionTestUtil.setFieldValue(
+			portalInstanceLifecycleListener, "_expandoTableLocalService",
+			_expandoTableLocalService);
+		ReflectionTestUtil.setFieldValue(
+			portalInstanceLifecycleListener, "_rememberMeTokenLocalService",
+			_rememberMeTokenLocalService);
+		ReflectionTestUtil.setFieldValue(
+			portalInstanceLifecycleListener, "_ticketLocalService",
+			_ticketLocalService);
+
+		portalInstanceLifecycleListener.portalInstanceRegistered(_company);
+	}
+
+	@DeleteAfterTestRun
+	private Company _company;
+
+	@Inject
+	private ExpandoColumnLocalService _expandoColumnLocalService;
+
+	@Inject
+	private ExpandoTableLocalService _expandoTableLocalService;
+
+	@Inject
+	private RememberMeTokenLocalService _rememberMeTokenLocalService;
+
+	@Inject
+	private TicketLocalService _ticketLocalService;
+
+}

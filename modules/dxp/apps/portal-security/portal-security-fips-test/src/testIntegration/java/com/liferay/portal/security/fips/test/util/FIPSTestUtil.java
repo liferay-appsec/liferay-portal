@@ -20,6 +20,8 @@ import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 
+import java.lang.reflect.Constructor;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -28,6 +30,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 
 import org.osgi.framework.Bundle;
@@ -42,6 +45,35 @@ import org.osgi.util.tracker.ServiceTracker;
  * @author Lucas Miranda
  */
 public class FIPSTestUtil {
+
+	public static PortalInstanceLifecycleListener
+			createFIPSCleanUpPortalInstanceLifecycleListener()
+		throws Exception {
+
+		// The cleanup listener stays disabled in tests, so create it
+
+		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
+			FIPSTestUtil.class);
+
+		for (Bundle bundle : bundleContext.getBundles()) {
+			if (!Objects.equals(
+					bundle.getSymbolicName(),
+					"com.liferay.portal.security.fips.impl")) {
+
+				continue;
+			}
+
+			Class<?> clazz = bundle.loadClass(
+				_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER);
+
+			Constructor<?> constructor = clazz.getConstructor();
+
+			return (PortalInstanceLifecycleListener)constructor.newInstance();
+		}
+
+		throw new IllegalStateException(
+			"Unable to find bundle com.liferay.portal.security.fips.impl");
+	}
 
 	public static SafeCloseable enableFIPSModeWithSafeCloseable()
 		throws Exception {
@@ -62,6 +94,27 @@ public class FIPSTestUtil {
 				safeCloseable.close();
 			}
 		};
+	}
+
+	public static List<JSONObject> getAuditLogFieldsJSONObjects(
+			long companyId, String eventType)
+		throws Exception {
+
+		return TransformUtil.transform(
+			getAuditLogJSONObjects(),
+			jsonObject -> {
+				JSONObject fieldsJSONObject = jsonObject.getJSONObject(
+					"fields");
+
+				if (!Objects.equals(
+						jsonObject.getString("event-type"), eventType) ||
+					(fieldsJSONObject.getLong("company-id") != companyId)) {
+
+					return null;
+				}
+
+				return fieldsJSONObject;
+			});
 	}
 
 	public static List<JSONObject> getAuditLogJSONObjects() throws Exception {
@@ -147,6 +200,16 @@ public class FIPSTestUtil {
 					continue;
 				}
 
+				// Leave the cleanup listener disabled, because an enabled one
+				// cleans up every company, the default one included
+
+				if (Objects.equals(
+						componentDescriptionDTO.name,
+						_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER)) {
+
+					continue;
+				}
+
 				Promise<Void> promise = null;
 
 				if (enabled) {
@@ -167,5 +230,10 @@ public class FIPSTestUtil {
 		"com.liferay.portal.security.fips.impl",
 		"com.liferay.portal.security.fips.web"
 	};
+
+	private static final String
+		_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER =
+			"com.liferay.portal.security.fips.internal.instance.lifecycle." +
+				"FIPSCleanUpPortalInstanceLifecycleListener";
 
 }
