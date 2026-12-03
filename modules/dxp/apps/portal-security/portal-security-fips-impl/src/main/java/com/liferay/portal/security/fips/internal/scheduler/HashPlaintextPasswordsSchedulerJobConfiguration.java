@@ -36,7 +36,10 @@ import com.liferay.portal.kernel.util.Time;
 
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.osgi.service.component.ComponentContext;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -60,8 +63,23 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		return () -> {
 			long endTime = System.currentTimeMillis() + _RUN_TIME_LIMIT;
 
+			AtomicBoolean plaintextPasswordsLeft = new AtomicBoolean();
+
 			_companyLocalService.forEachCompanyId(
-				companyId -> _hashPlaintextPasswords(companyId, endTime));
+				companyId -> {
+					if (_hashPlaintextPasswords(companyId, endTime)) {
+						plaintextPasswordsLeft.set(true);
+					}
+				});
+
+			if (!plaintextPasswordsLeft.get()) {
+
+				// Stop running until the next startup enables the job again
+
+				_componentContext.disableComponent(
+					HashPlaintextPasswordsSchedulerJobConfiguration.class.
+						getName());
+			}
 		};
 	}
 
@@ -75,6 +93,11 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		triggerConfiguration.setStartDate(new Date());
 
 		return triggerConfiguration;
+	}
+
+	@Activate
+	protected void activate(ComponentContext componentContext) {
+		_componentContext = componentContext;
 	}
 
 	private long _deletePasswordTrackers(long companyId)
@@ -118,7 +141,7 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		return _userLocalService.dynamicQuery(dynamicQuery, 0, _BATCH_SIZE);
 	}
 
-	private void _hashPlaintextPasswords(long companyId, long endTime)
+	private boolean _hashPlaintextPasswords(long companyId, long endTime)
 		throws PortalException {
 
 		long deletedPasswordTrackersCount = _deletePasswordTrackers(companyId);
@@ -126,12 +149,15 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		long hashedPasswordsCount = 0;
 		long replacedPasswordsCount = 0;
 
+		boolean finished = false;
 		long lastUserId = 0;
 
 		while (System.currentTimeMillis() < endTime) {
 			List<User> users = _getUsers(companyId, lastUserId);
 
 			if (users.isEmpty()) {
+				finished = true;
+
 				break;
 			}
 
@@ -161,7 +187,13 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		if ((deletedPasswordTrackersCount == 0) &&
 			(hashedPasswordsCount == 0) && (replacedPasswordsCount == 0)) {
 
-			return;
+			// Some are left if users were skipped or the run ended first
+
+			if ((lastUserId > 0) || !finished) {
+				return true;
+			}
+
+			return false;
 		}
 
 		FIPSAuditEvent fipsAuditEvent = new FIPSAuditEvent(
@@ -174,6 +206,10 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		fipsAuditEvent.put("replaced-passwords-count", replacedPasswordsCount);
 
 		FIPSAuditUtil.write(fipsAuditEvent);
+
+		// Let the next run confirm that none are left
+
+		return true;
 	}
 
 	private boolean _updatePassword(String password, User user) {
@@ -232,6 +268,8 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 
 	@Reference
 	private CompanyLocalService _companyLocalService;
+
+	private ComponentContext _componentContext;
 
 	@Reference
 	private PasswordTrackerLocalService _passwordTrackerLocalService;
