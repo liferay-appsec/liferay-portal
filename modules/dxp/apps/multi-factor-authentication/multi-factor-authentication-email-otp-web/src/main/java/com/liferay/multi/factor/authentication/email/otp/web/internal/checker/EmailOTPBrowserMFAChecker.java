@@ -99,6 +99,7 @@ public class EmailOTPBrowserMFAChecker implements BrowserMFAChecker {
 			MFAEmailOTPWebKeys.MFA_EMAIL_OTP_USER_ID);
 
 		if ((mfaEmailOTPUserId != null) && (mfaEmailOTPUserId != userId)) {
+			httpSession.removeAttribute(MFAEmailOTPWebKeys.MFA_EMAIL_OTP);
 			httpSession.removeAttribute(MFAEmailOTPWebKeys.MFA_EMAIL_OTP_PHASE);
 			httpSession.removeAttribute(
 				MFAEmailOTPWebKeys.MFA_EMAIL_OTP_SET_AT_TIME);
@@ -193,7 +194,7 @@ public class EmailOTPBrowserMFAChecker implements BrowserMFAChecker {
 
 		String otp = ParamUtil.getString(httpServletRequest, "otp");
 
-		if (_verify(httpSession, otp)) {
+		if (_verify(httpSession, otp, userId)) {
 			httpSession.setAttribute(
 				MFAEmailOTPWebKeys.MFA_EMAIL_OTP_VALIDATED_AT_TIME,
 				System.currentTimeMillis());
@@ -372,11 +373,15 @@ public class EmailOTPBrowserMFAChecker implements BrowserMFAChecker {
 		return true;
 	}
 
-	private boolean _verify(HttpSession httpSession, String otp) {
+	private boolean _verify(HttpSession httpSession, String otp, long userId) {
 		String expectedMFAEmailOTP = (String)httpSession.getAttribute(
 			MFAEmailOTPWebKeys.MFA_EMAIL_OTP);
 
 		if ((expectedMFAEmailOTP == null) || (otp == null) ||
+			!Objects.equals(
+				httpSession.getAttribute(
+					MFAEmailOTPWebKeys.MFA_EMAIL_OTP_USER_ID),
+				userId) ||
 			!MessageDigest.isEqual(
 				otp.getBytes(StandardCharsets.UTF_8),
 				expectedMFAEmailOTP.getBytes(StandardCharsets.UTF_8))) {
