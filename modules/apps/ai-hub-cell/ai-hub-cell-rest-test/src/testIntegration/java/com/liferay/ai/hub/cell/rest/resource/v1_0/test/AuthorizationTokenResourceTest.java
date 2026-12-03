@@ -17,6 +17,7 @@ import com.liferay.oauth2.provider.util.OAuth2SecureRandomGenerator;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.util.HTTPTestUtil;
@@ -24,15 +25,20 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.Http;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
+import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 
 import java.net.HttpURLConnection;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -42,7 +48,9 @@ import org.junit.runner.RunWith;
 /**
  * @author Feliphe Marinho
  */
-@FeatureFlag("LPD-62272")
+@FeatureFlags(
+	featureFlags = {@FeatureFlag("LPD-62272"), @FeatureFlag("LPD-63311")}
+)
 @RunWith(Arquillian.class)
 public class AuthorizationTokenResourceTest
 	extends BaseAuthorizationTokenResourceTestCase {
@@ -64,8 +72,46 @@ public class AuthorizationTokenResourceTest
 	@Test
 	public void testPostAuthorizationToken() throws Exception {
 		_testPostAuthorizationTokenGuest();
-		_testPostAuthorizationTokenLocal();
+		_testPostAuthorizationTokenLocal(true);
 		_testPostAuthorizationTokenRemote();
+	}
+
+	@FeatureFlag(enable = false, value = "LPD-63311")
+	@Test
+	public void testPostAuthorizationTokenWhenMCPServerIsDisabled()
+		throws Exception {
+
+		_testPostAuthorizationTokenLocal(false);
+	}
+
+	private List<String> _getAudiences(
+			boolean mcpServerEnabled, OAuth2Application oAuth2Application)
+		throws Exception {
+
+		if (!mcpServerEnabled) {
+			return Arrays.asList(oAuth2Application.getHomePageURL());
+		}
+
+		Set<String> audiences = new LinkedHashSet<>();
+
+		audiences.add(oAuth2Application.getHomePageURL());
+		audiences.add(
+			StringBundler.concat(
+				PortalUtil.getPortalURL(
+					testCompany.getVirtualHostname(),
+					PortalUtil.getPortalServerPort(true), true),
+				PortalUtil.getPathContext(), Portal.PATH_MODULE, "/mcp"));
+		audiences.add(
+			StringBundler.concat(
+				testCompany.getPortalURL(
+					GroupConstants.DEFAULT_PARENT_GROUP_ID),
+				PortalUtil.getPathContext(), Portal.PATH_MODULE, "/mcp"));
+		audiences.add(
+			StringBundler.concat(
+				"http://localhost:", PortalUtil.getPortalServerPort(false),
+				PortalUtil.getPathContext(), Portal.PATH_MODULE, "/mcp"));
+
+		return new ArrayList<>(audiences);
 	}
 
 	private void _testPostAuthorizationTokenGuest() throws Exception {
@@ -80,7 +126,9 @@ public class AuthorizationTokenResourceTest
 		);
 	}
 
-	private void _testPostAuthorizationTokenLocal() throws Exception {
+	private void _testPostAuthorizationTokenLocal(boolean mcpServerEnabled)
+		throws Exception {
+
 		WebCachePoolUtil.clear();
 
 		User user = TestPropsValues.getUser();
@@ -115,6 +163,9 @@ public class AuthorizationTokenResourceTest
 			_oAuth2AuthorizationLocalService.
 				getOAuth2AuthorizationByAccessTokenContent(accessToken);
 
+		Assert.assertEquals(
+			_getAudiences(mcpServerEnabled, oAuth2Application),
+			oAuth2Authorization.getAudiencesList());
 		Assert.assertEquals(
 			oAuth2Application.getOAuth2ApplicationId(),
 			oAuth2Authorization.getOAuth2ApplicationId());
