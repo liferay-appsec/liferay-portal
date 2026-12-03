@@ -32,6 +32,7 @@ import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.PwdGenerator;
+import com.liferay.portal.kernel.util.Time;
 
 import java.util.Date;
 import java.util.List;
@@ -50,13 +51,18 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 	public UnsafeConsumer<Long, Exception>
 		getCompanyJobExecutorUnsafeConsumer() {
 
-		return this::_hashPlaintextPasswords;
+		return companyId -> _hashPlaintextPasswords(
+			companyId, System.currentTimeMillis() + _RUN_TIME_LIMIT);
 	}
 
 	@Override
 	public UnsafeRunnable<Exception> getJobExecutorUnsafeRunnable() {
-		return () -> _companyLocalService.forEachCompanyId(
-			this::_hashPlaintextPasswords);
+		return () -> {
+			long endTime = System.currentTimeMillis() + _RUN_TIME_LIMIT;
+
+			_companyLocalService.forEachCompanyId(
+				companyId -> _hashPlaintextPasswords(companyId, endTime));
+		};
 	}
 
 	@Override
@@ -112,7 +118,7 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		return _userLocalService.dynamicQuery(dynamicQuery, 0, _BATCH_SIZE);
 	}
 
-	private void _hashPlaintextPasswords(long companyId)
+	private void _hashPlaintextPasswords(long companyId, long endTime)
 		throws PortalException {
 
 		long deletedPasswordTrackersCount = _deletePasswordTrackers(companyId);
@@ -122,7 +128,7 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 
 		long lastUserId = 0;
 
-		while (true) {
+		while (System.currentTimeMillis() < endTime) {
 			List<User> users = _getUsers(companyId, lastUserId);
 
 			if (users.isEmpty()) {
@@ -211,6 +217,11 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 
 	private static final String _PASSWORD_PREFIX_NONE =
 		"{" + PasswordEncryptor.TYPE_NONE + "}";
+
+	// Stop well within the hourly interval, so runs never overlap and never
+	// hold a scheduler thread for long
+
+	private static final long _RUN_TIME_LIMIT = 30 * Time.MINUTE;
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		HashPlaintextPasswordsSchedulerJobConfiguration.class);
