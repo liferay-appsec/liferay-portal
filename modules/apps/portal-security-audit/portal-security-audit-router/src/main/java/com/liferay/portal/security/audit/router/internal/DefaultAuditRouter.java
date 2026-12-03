@@ -130,6 +130,30 @@ public class DefaultAuditRouter implements AuditRouter {
 		_auditEnabled = auditConfiguration.enabled();
 	}
 
+	private String _normalizeSegment(String name, String value) {
+		if (Validator.isNull(value)) {
+			return "unknown";
+		}
+
+		Matcher matcher = _invalidSegmentCharsPattern.matcher(value);
+
+		if (!matcher.find()) {
+			return StringUtil.toLowerCase(value);
+		}
+
+		String normalizedValue = StringUtil.toLowerCase(
+			matcher.replaceAll(StringPool.UNDERLINE));
+
+		if (_log.isWarnEnabled()) {
+			_log.warn(
+				StringBundler.concat(
+					"Normalized ", name, StringPool.SPACE, value, " to ",
+					normalizedValue));
+		}
+
+		return normalizedValue;
+	}
+
 	private void _populateAuditMessage(AuditMessage auditMessage)
 		throws AuditException {
 
@@ -189,6 +213,19 @@ public class DefaultAuditRouter implements AuditRouter {
 		if (Validator.isNotNull(resourceAction)) {
 			_validateResourceAction(contextName, resourceAction);
 
+			String[] segments = StringUtil.split(
+				resourceAction, CharPool.PERIOD);
+
+			_validateResourceActionSegment(
+				"Action", resourceAction, segments[2],
+				auditMessage.getAction());
+			_validateResourceActionSegment(
+				"Resource type", resourceAction, segments[1],
+				auditMessage.getResourceType());
+
+			auditMessage.setAction(segments[2]);
+			auditMessage.setResourceType(segments[1]);
+
 			return;
 		}
 
@@ -201,21 +238,27 @@ public class DefaultAuditRouter implements AuditRouter {
 				resourceType = "unknown";
 			}
 			else {
-				resourceType = StringUtil.toLowerCase(
+				resourceType = _normalizeSegment(
+					"resource type",
 					className.substring(
 						className.lastIndexOf(CharPool.PERIOD) + 1));
 			}
 
 			auditMessage.setResourceType(resourceType);
 		}
+		else {
+			_validateSegment("Resource type", resourceType);
+		}
 
 		String action = auditMessage.getAction();
 
 		if (Validator.isNull(action)) {
-			String eventType = auditMessage.getEventType();
+			action = _normalizeSegment("action", auditMessage.getEventType());
 
-			action = Validator.isNull(eventType) ? "unknown" :
-				StringUtil.toLowerCase(eventType);
+			auditMessage.setAction(action);
+		}
+		else {
+			_validateSegment("Action", action);
 		}
 
 		auditMessage.setResourceAction(
@@ -248,11 +291,40 @@ public class DefaultAuditRouter implements AuditRouter {
 		}
 	}
 
+	private void _validateResourceActionSegment(
+			String name, String resourceAction, String segment, String value)
+		throws AuditException {
+
+		if (Validator.isNotNull(value) && !value.equals(segment)) {
+			throw new AuditException(
+				StringBundler.concat(
+					name, StringPool.SPACE, value,
+					" does not match resource action ", resourceAction));
+		}
+	}
+
+	private void _validateSegment(String name, String value)
+		throws AuditException {
+
+		Matcher matcher = _segmentPattern.matcher(value);
+
+		if (!matcher.matches()) {
+			throw new AuditException(
+				StringBundler.concat(
+					name, StringPool.SPACE, value, " does not match format \"",
+					_segmentPattern.pattern(), "\""));
+		}
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		DefaultAuditRouter.class);
 
+	private static final Pattern _invalidSegmentCharsPattern = Pattern.compile(
+		"[^A-Za-z0-9_]");
 	private static final Pattern _resourceActionPattern = Pattern.compile(
 		"[a-z0-9_]+\\.[a-z0-9_]+\\.[a-z0-9_]+");
+	private static final Pattern _segmentPattern = Pattern.compile(
+		"[a-z0-9_]+");
 
 	@Reference
 	private AuditContextRegistry _auditContextRegistry;
