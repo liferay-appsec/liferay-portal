@@ -21,6 +21,8 @@ import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
 import com.liferay.portal.kernel.scheduler.TimeUnit;
 import com.liferay.portal.kernel.scheduler.TriggerConfiguration;
+import com.liferay.portal.kernel.security.fips.FIPSAuditEvent;
+import com.liferay.portal.kernel.security.fips.FIPSAuditUtil;
 import com.liferay.portal.kernel.security.fips.FIPSModeValidator;
 import com.liferay.portal.kernel.security.pwd.PasswordEncryptor;
 import com.liferay.portal.kernel.service.CompanyLocalService;
@@ -69,7 +71,7 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		return triggerConfiguration;
 	}
 
-	private void _deletePasswordTrackers(long companyId)
+	private long _deletePasswordTrackers(long companyId)
 		throws PortalException {
 
 		ActionableDynamicQuery actionableDynamicQuery =
@@ -85,7 +87,11 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 				_passwordTrackerLocalService.deletePasswordTracker(
 					passwordTracker));
 
+		long passwordTrackersCount = actionableDynamicQuery.performCount();
+
 		actionableDynamicQuery.performActions();
+
+		return passwordTrackersCount;
 	}
 
 	private List<User> _getUsers(long companyId, long previousUserId) {
@@ -109,7 +115,10 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 	private void _hashPlaintextPasswords(long companyId)
 		throws PortalException {
 
-		_deletePasswordTrackers(companyId);
+		long deletedPasswordTrackersCount = _deletePasswordTrackers(companyId);
+
+		long hashedPasswordsCount = 0;
+		long replacedPasswordsCount = 0;
 
 		long lastUserId = 0;
 
@@ -129,21 +138,41 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 				}
 
 				if (FIPSModeValidator.isNotAllowedPassword(password)) {
-					password = PwdGenerator.getPassword(20);
+					if (_updatePassword(PwdGenerator.getPassword(20), user)) {
+						replacedPasswordsCount++;
+					}
 				}
-
-				_updatePassword(password, user);
+				else if (_updatePassword(password, user)) {
+					hashedPasswordsCount++;
+				}
 			}
 
 			User user = users.get(users.size() - 1);
 
 			lastUserId = user.getUserId();
 		}
+
+		if ((deletedPasswordTrackersCount == 0) &&
+			(hashedPasswordsCount == 0) && (replacedPasswordsCount == 0)) {
+
+			return;
+		}
+
+		FIPSAuditEvent fipsAuditEvent = new FIPSAuditEvent(
+			"plaintext-passwords-hashed", FIPSAuditEvent.Severity.INFO);
+
+		fipsAuditEvent.put("company-id", companyId);
+		fipsAuditEvent.put(
+			"deleted-password-trackers-count", deletedPasswordTrackersCount);
+		fipsAuditEvent.put("hashed-passwords-count", hashedPasswordsCount);
+		fipsAuditEvent.put("replaced-passwords-count", replacedPasswordsCount);
+
+		FIPSAuditUtil.write(fipsAuditEvent);
 	}
 
-	private void _updatePassword(String password, User user) {
+	private boolean _updatePassword(String password, User user) {
 		try {
-			TransactionInvokerUtil.invoke(
+			return TransactionInvokerUtil.invoke(
 				_transactionConfig,
 				() -> {
 					User latestUser = _userLocalService.fetchUser(
@@ -156,14 +185,14 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 						(latestUser.getMvccVersion() !=
 							user.getMvccVersion())) {
 
-						return null;
+						return false;
 					}
 
 					_userLocalService.updatePassword(
 						user.getUserId(), password, password,
 						user.isPasswordReset(), true);
 
-					return null;
+					return true;
 				});
 		}
 		catch (Throwable throwable) {
@@ -173,6 +202,8 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 						user.getUserId(),
 					throwable);
 			}
+
+			return false;
 		}
 	}
 
