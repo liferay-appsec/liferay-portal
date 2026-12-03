@@ -1,0 +1,128 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.portal.security.fips.internal.scheduler;
+
+import com.liferay.petra.function.UnsafeConsumer;
+import com.liferay.petra.function.UnsafeRunnable;
+import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.dao.orm.DynamicQuery;
+import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
+import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
+import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.UserConstants;
+import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
+import com.liferay.portal.kernel.scheduler.TimeUnit;
+import com.liferay.portal.kernel.scheduler.TriggerConfiguration;
+import com.liferay.portal.kernel.security.fips.FIPSModeValidator;
+import com.liferay.portal.kernel.security.pwd.PasswordEncryptor;
+import com.liferay.portal.kernel.service.CompanyLocalService;
+import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.util.PwdGenerator;
+
+import java.util.Date;
+import java.util.List;
+
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Manuele Castro
+ */
+@Component(enabled = false, service = SchedulerJobConfiguration.class)
+public class HashPlaintextPasswordsSchedulerJobConfiguration
+	implements SchedulerJobConfiguration {
+
+	@Override
+	public UnsafeConsumer<Long, Exception>
+		getCompanyJobExecutorUnsafeConsumer() {
+
+		return this::_hashPlaintextPasswords;
+	}
+
+	@Override
+	public UnsafeRunnable<Exception> getJobExecutorUnsafeRunnable() {
+		return () -> _companyLocalService.forEachCompanyId(
+			this::_hashPlaintextPasswords);
+	}
+
+	@Override
+	public TriggerConfiguration getTriggerConfiguration() {
+		TriggerConfiguration triggerConfiguration =
+			TriggerConfiguration.createTriggerConfiguration(1, TimeUnit.HOUR);
+
+		// Start when the portal starts rather than an hour later
+
+		triggerConfiguration.setStartDate(new Date());
+
+		return triggerConfiguration;
+	}
+
+	private List<User> _getUsers(long companyId, long previousUserId) {
+		DynamicQuery dynamicQuery = _userLocalService.dynamicQuery();
+
+		dynamicQuery.add(RestrictionsFactoryUtil.eq("companyId", companyId));
+		dynamicQuery.add(RestrictionsFactoryUtil.isNotNull("password"));
+		dynamicQuery.add(
+			RestrictionsFactoryUtil.or(
+				RestrictionsFactoryUtil.eq("passwordEncrypted", false),
+				RestrictionsFactoryUtil.like(
+					"password", _PASSWORD_PREFIX_NONE + StringPool.PERCENT)));
+		dynamicQuery.add(
+			RestrictionsFactoryUtil.ne("type", UserConstants.TYPE_GUEST));
+		dynamicQuery.add(RestrictionsFactoryUtil.gt("userId", previousUserId));
+		dynamicQuery.addOrder(OrderFactoryUtil.asc("userId"));
+
+		return _userLocalService.dynamicQuery(dynamicQuery, 0, _BATCH_SIZE);
+	}
+
+	private void _hashPlaintextPasswords(long companyId)
+		throws PortalException {
+
+		long lastUserId = 0;
+
+		while (true) {
+			List<User> users = _getUsers(companyId, lastUserId);
+
+			if (users.isEmpty()) {
+				break;
+			}
+
+			for (User user : users) {
+				String password = user.getPassword();
+
+				if (user.isPasswordEncrypted()) {
+					password = password.substring(
+						_PASSWORD_PREFIX_NONE.length());
+				}
+
+				if (FIPSModeValidator.isNotAllowedPassword(password)) {
+					password = PwdGenerator.getPassword(20);
+				}
+
+				_userLocalService.updatePassword(
+					user.getUserId(), password, password,
+					user.isPasswordReset(), true);
+			}
+
+			User user = users.get(users.size() - 1);
+
+			lastUserId = user.getUserId();
+		}
+	}
+
+	private static final int _BATCH_SIZE = 100;
+
+	private static final String _PASSWORD_PREFIX_NONE =
+		"{" + PasswordEncryptor.TYPE_NONE + "}";
+
+	@Reference
+	private CompanyLocalService _companyLocalService;
+
+	@Reference
+	private UserLocalService _userLocalService;
+
+}

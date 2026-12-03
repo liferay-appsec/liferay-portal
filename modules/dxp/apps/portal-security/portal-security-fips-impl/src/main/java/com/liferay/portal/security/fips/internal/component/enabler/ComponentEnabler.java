@@ -12,6 +12,7 @@ import com.liferay.portal.security.fips.internal.crypto.officer.model.listener.R
 import com.liferay.portal.security.fips.internal.events.LoginPostAction;
 import com.liferay.portal.security.fips.internal.instance.lifecycle.FIPSCleanUpPortalInstanceLifecycleListener;
 import com.liferay.portal.security.fips.internal.instance.lifecycle.FIPSPortalInstanceLifecycleListener;
+import com.liferay.portal.security.fips.internal.scheduler.HashPlaintextPasswordsSchedulerJobConfiguration;
 import com.liferay.portal.security.fips.internal.security.auth.CryptoOfficerAuthFailure;
 import com.liferay.portal.security.fips.internal.servlet.filter.FIPSSessionFilter;
 
@@ -40,6 +41,8 @@ public class ComponentEnabler {
 		componentContext.enableComponent(
 			FIPSSessionConfigurationModelListener.class.getName());
 		componentContext.enableComponent(FIPSSessionFilter.class.getName());
+		componentContext.enableComponent(
+			HashPlaintextPasswordsSchedulerJobConfiguration.class.getName());
 		componentContext.enableComponent(LoginPostAction.class.getName());
 		componentContext.enableComponent(
 			PasswordPolicyModelListener.class.getName());
