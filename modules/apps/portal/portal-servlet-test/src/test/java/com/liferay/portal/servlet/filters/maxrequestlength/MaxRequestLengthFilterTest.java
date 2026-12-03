@@ -161,14 +161,6 @@ public class MaxRequestLengthFilterTest {
 
 			byte[] signedInBytes = new byte[(_BYTES.length * 2) + 1];
 
-			_testProcessFilterWithBatch(
-				signedInBytes, HttpServletResponse.SC_OK);
-
-			byte[] batchBytes = new byte[(_BYTES.length * 3) + 1];
-
-			_testProcessFilterWithBatch(
-				batchBytes, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-
 			_testProcessFilter(
 				signedInBytes, -1, ContentTypes.APPLICATION_JSON,
 				HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, false);
@@ -176,6 +168,12 @@ public class MaxRequestLengthFilterTest {
 				signedInBytes, signedInBytes.length,
 				ContentTypes.APPLICATION_JSON,
 				HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, false);
+
+			_testProcessFilterWithBatch(
+				new byte[(_BYTES.length * 3) + 1],
+				HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+			_testProcessFilterWithBatch(
+				signedInBytes, HttpServletResponse.SC_OK);
 		}
 		finally {
 			PermissionThreadLocal.setPermissionChecker(null);
