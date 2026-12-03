@@ -8,12 +8,14 @@ package com.liferay.portal.security.fips.internal.scheduler;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.dao.orm.ActionableDynamicQuery;
 import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.model.PasswordTracker;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
@@ -22,6 +24,7 @@ import com.liferay.portal.kernel.scheduler.TriggerConfiguration;
 import com.liferay.portal.kernel.security.fips.FIPSModeValidator;
 import com.liferay.portal.kernel.security.pwd.PasswordEncryptor;
 import com.liferay.portal.kernel.service.CompanyLocalService;
+import com.liferay.portal.kernel.service.PasswordTrackerLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
@@ -66,6 +69,25 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		return triggerConfiguration;
 	}
 
+	private void _deletePasswordTrackers(long companyId)
+		throws PortalException {
+
+		ActionableDynamicQuery actionableDynamicQuery =
+			_passwordTrackerLocalService.getActionableDynamicQuery();
+
+		actionableDynamicQuery.setAddCriteriaMethod(
+			dynamicQuery -> dynamicQuery.add(
+				RestrictionsFactoryUtil.like(
+					"password", _PASSWORD_PREFIX_NONE + StringPool.PERCENT)));
+		actionableDynamicQuery.setCompanyId(companyId);
+		actionableDynamicQuery.setPerformActionMethod(
+			(PasswordTracker passwordTracker) ->
+				_passwordTrackerLocalService.deletePasswordTracker(
+					passwordTracker));
+
+		actionableDynamicQuery.performActions();
+	}
+
 	private List<User> _getUsers(long companyId, long previousUserId) {
 		DynamicQuery dynamicQuery = _userLocalService.dynamicQuery();
 
@@ -86,6 +108,8 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 
 	private void _hashPlaintextPasswords(long companyId)
 		throws PortalException {
+
+		_deletePasswordTrackers(companyId);
 
 		long lastUserId = 0;
 
@@ -166,6 +190,9 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 
 	@Reference
 	private CompanyLocalService _companyLocalService;
+
+	@Reference
+	private PasswordTrackerLocalService _passwordTrackerLocalService;
 
 	@Reference
 	private UserLocalService _userLocalService;
