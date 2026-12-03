@@ -10,7 +10,7 @@ import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.WebKeys;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,9 +62,9 @@ public class JSONMessageBodyReader extends BaseMessageBodyReader {
 		}
 
 		_httpServletRequest.setAttribute(
-			WebKeys.MAX_REQUEST_LENGTH_BATCH, Boolean.TRUE);
+			WebKeys.REQUEST_BODY_MAX_SIZE_BATCH, Boolean.TRUE);
 
-		byte[] bytes = MaxRequestLengthUtil.read(
+		byte[] bytes = RequestBodyMaxSizeUtil.read(
 			_httpServletRequest, inputStream);
 
 		try (JsonParser jsonParser = _jsonFactory.createParser(bytes)) {

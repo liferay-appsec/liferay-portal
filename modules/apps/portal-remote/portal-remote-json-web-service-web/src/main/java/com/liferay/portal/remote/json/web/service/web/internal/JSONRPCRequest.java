@@ -11,7 +11,7 @@ import com.liferay.portal.kernel.json.JSONDeserializer;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.Validator;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -68,7 +68,7 @@ public class JSONRPCRequest {
 			return jsonrpcRequest;
 		}
 		catch (Exception exception) {
-			if (MaxRequestLengthUtil.isMaxRequestLengthExceeded(
+			if (RequestBodyMaxSizeUtil.isRequestBodyMaxSizeExceeded(
 					httpServletRequest)) {
 
 				throw new IllegalArgumentException(exception);

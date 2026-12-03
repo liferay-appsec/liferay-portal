@@ -365,12 +365,6 @@ public interface WebKeys {
 
 	public static final String MAIL_STORE = "MAIL_STORE";
 
-	public static final String MAX_REQUEST_LENGTH_BATCH =
-		"MAX_REQUEST_LENGTH_BATCH";
-
-	public static final String MAX_REQUEST_LENGTH_EXCEEDED =
-		"MAX_REQUEST_LENGTH_EXCEEDED";
-
 	public static final String MEMBERSHIP_REQUEST = "MEMBERSHIP_REQUEST";
 
 	public static final String MESSAGE_BOARDS_CATEGORY =
@@ -564,6 +558,12 @@ public interface WebKeys {
 
 	public static final String RENDERING_MAINTENANCE_UTILITY_PAGE =
 		"RENDERING_MAINTENANCE_UTILITY_PAGE";
+
+	public static final String REQUEST_BODY_MAX_SIZE_BATCH =
+		"REQUEST_BODY_MAX_SIZE_BATCH";
+
+	public static final String REQUEST_BODY_MAX_SIZE_EXCEEDED =
+		"REQUEST_BODY_MAX_SIZE_EXCEEDED";
 
 	public static final String REQUESTED_LAYOUT = "REQUESTED_LAYOUT";
 

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-package com.liferay.portal.servlet.filters.maxrequestlength;
+package com.liferay.portal.servlet.filters.requestbodymaxsize;
 
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
@@ -40,7 +40,7 @@ import org.springframework.mock.web.MockHttpSession;
 /**
  * @author Alejandro Tardín
  */
-public class MaxRequestLengthFilterTest {
+public class RequestBodyMaxSizeFilterTest {
 
 	@ClassRule
 	@Rule
@@ -49,30 +49,33 @@ public class MaxRequestLengthFilterTest {
 
 	@Before
 	public void setUp() {
-		_batchMaxRequestLength = PropsValues.MAX_REQUEST_LENGTH_BATCH;
-		_maxRequestLength = PropsValues.MAX_REQUEST_LENGTH;
-		_signedInMaxRequestLength = PropsValues.MAX_REQUEST_LENGTH_SIGNED_IN;
+		_requestBodyBatchMaxSize = PropsValues.REQUEST_BODY_BATCH_MAX_SIZE;
+		_requestBodyGuestMaxSize = PropsValues.REQUEST_BODY_GUEST_MAX_SIZE;
+		_requestBodySignedInMaxSize =
+			PropsValues.REQUEST_BODY_SIGNED_IN_MAX_SIZE;
 
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH", (long)_BYTES.length);
-		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_BATCH",
+			PropsValues.class, "REQUEST_BODY_BATCH_MAX_SIZE",
 			(long)_BYTES.length * 3);
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_SIGNED_IN",
+			PropsValues.class, "REQUEST_BODY_GUEST_MAX_SIZE",
+			(long)_BYTES.length);
+		ReflectionTestUtil.setFieldValue(
+			PropsValues.class, "REQUEST_BODY_SIGNED_IN_MAX_SIZE",
 			(long)_BYTES.length * 2);
 	}
 
 	@After
 	public void tearDown() {
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH", _maxRequestLength);
+			PropsValues.class, "REQUEST_BODY_BATCH_MAX_SIZE",
+			_requestBodyBatchMaxSize);
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_BATCH",
-			_batchMaxRequestLength);
+			PropsValues.class, "REQUEST_BODY_GUEST_MAX_SIZE",
+			_requestBodyGuestMaxSize);
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_SIGNED_IN",
-			_signedInMaxRequestLength);
+			PropsValues.class, "REQUEST_BODY_SIGNED_IN_MAX_SIZE",
+			_requestBodySignedInMaxSize);
 	}
 
 	@Test
@@ -180,11 +183,11 @@ public class MaxRequestLengthFilterTest {
 		}
 
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH", 0L);
+			PropsValues.class, "REQUEST_BODY_BATCH_MAX_SIZE", 0L);
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_BATCH", 0L);
+			PropsValues.class, "REQUEST_BODY_GUEST_MAX_SIZE", 0L);
 		ReflectionTestUtil.setFieldValue(
-			PropsValues.class, "MAX_REQUEST_LENGTH_SIGNED_IN", 0L);
+			PropsValues.class, "REQUEST_BODY_SIGNED_IN_MAX_SIZE", 0L);
 
 		try (MockedStatic<UploadServletRequestConfigurationProviderUtil>
 				uploadServletRequestConfigurationProviderUtilMockedStatic =
@@ -252,7 +255,7 @@ public class MaxRequestLengthFilterTest {
 		mockHttpServletResponse.setHeader("X-Before", "before");
 
 		ReflectionTestUtil.invoke(
-			new MaxRequestLengthFilter(), "processFilter",
+			new RequestBodyMaxSizeFilter(), "processFilter",
 			new Class<?>[] {
 				HttpServletRequest.class, HttpServletResponse.class,
 				FilterChain.class
@@ -302,7 +305,7 @@ public class MaxRequestLengthFilterTest {
 			new MockHttpServletResponse();
 
 		ReflectionTestUtil.invoke(
-			new MaxRequestLengthFilter(), "processFilter",
+			new RequestBodyMaxSizeFilter(), "processFilter",
 			new Class<?>[] {
 				HttpServletRequest.class, HttpServletResponse.class,
 				FilterChain.class
@@ -312,7 +315,7 @@ public class MaxRequestLengthFilterTest {
 				InputStream inputStream = servletRequest.getInputStream();
 
 				servletRequest.setAttribute(
-					WebKeys.MAX_REQUEST_LENGTH_BATCH, Boolean.TRUE);
+					WebKeys.REQUEST_BODY_MAX_SIZE_BATCH, Boolean.TRUE);
 
 				inputStream.readAllBytes();
 			});
@@ -340,7 +343,7 @@ public class MaxRequestLengthFilterTest {
 			new MockHttpServletResponse();
 
 		ReflectionTestUtil.invoke(
-			new MaxRequestLengthFilter(), "processFilter",
+			new RequestBodyMaxSizeFilter(), "processFilter",
 			new Class<?>[] {
 				HttpServletRequest.class, HttpServletResponse.class,
 				FilterChain.class
@@ -374,7 +377,7 @@ public class MaxRequestLengthFilterTest {
 			new MockHttpServletResponse();
 
 		ReflectionTestUtil.invoke(
-			new MaxRequestLengthFilter(), "processFilter",
+			new RequestBodyMaxSizeFilter(), "processFilter",
 			new Class<?>[] {
 				HttpServletRequest.class, HttpServletResponse.class,
 				FilterChain.class
@@ -392,8 +395,8 @@ public class MaxRequestLengthFilterTest {
 
 	private static final byte[] _BYTES = RandomTestUtil.randomBytes();
 
-	private long _batchMaxRequestLength;
-	private long _maxRequestLength;
-	private long _signedInMaxRequestLength;
+	private long _requestBodyBatchMaxSize;
+	private long _requestBodyGuestMaxSize;
+	private long _requestBodySignedInMaxSize;
 
 }

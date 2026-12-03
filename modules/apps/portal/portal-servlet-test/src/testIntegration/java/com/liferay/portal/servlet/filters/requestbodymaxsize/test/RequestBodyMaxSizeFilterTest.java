@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-package com.liferay.portal.servlet.filters.maxrequestlength.test;
+package com.liferay.portal.servlet.filters.requestbodymaxsize.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.lang.SafeCloseable;
@@ -38,7 +38,7 @@ import org.junit.runner.RunWith;
  * @author Alejandro Tardín
  */
 @RunWith(Arquillian.class)
-public class MaxRequestLengthFilterTest {
+public class RequestBodyMaxSizeFilterTest {
 
 	@ClassRule
 	@Rule
@@ -49,13 +49,13 @@ public class MaxRequestLengthFilterTest {
 	public void testProcessFilter() throws Exception {
 		try (SafeCloseable safeCloseable1 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"MAX_REQUEST_LENGTH", 1000L);
+					"REQUEST_BODY_BATCH_MAX_SIZE", 4000L);
 			SafeCloseable safeCloseable2 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"MAX_REQUEST_LENGTH_BATCH", 4000L);
+					"REQUEST_BODY_GUEST_MAX_SIZE", 1000L);
 			SafeCloseable safeCloseable3 =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"MAX_REQUEST_LENGTH_SIGNED_IN", 2000L)) {
+					"REQUEST_BODY_SIGNED_IN_MAX_SIZE", 2000L)) {
 
 			_testProcessFilterWithBatch();
 			_testProcessFilterWithGraphQL();

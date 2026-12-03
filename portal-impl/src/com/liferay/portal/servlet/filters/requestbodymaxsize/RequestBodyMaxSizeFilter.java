@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-package com.liferay.portal.servlet.filters.maxrequestlength;
+package com.liferay.portal.servlet.filters.requestbodymaxsize;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.servlet.filters.BasePortalFilter;
 
@@ -20,7 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * @author Jorge García Jiménez
  * @author Alejandro Tardín
  */
-public class MaxRequestLengthFilter extends BasePortalFilter {
+public class RequestBodyMaxSizeFilter extends BasePortalFilter {
 
 	@Override
 	protected void processFilter(
@@ -34,7 +34,7 @@ public class MaxRequestLengthFilter extends BasePortalFilter {
 			contentType.startsWith(ContentTypes.MULTIPART_FORM_DATA)) {
 
 			processFilter(
-				MaxRequestLengthFilter.class.getName(), httpServletRequest,
+				RequestBodyMaxSizeFilter.class.getName(), httpServletRequest,
 				httpServletResponse, filterChain);
 
 			return;
@@ -43,16 +43,16 @@ public class MaxRequestLengthFilter extends BasePortalFilter {
 		long contentLength = httpServletRequest.getContentLengthLong();
 
 		if (contentLength > 0) {
-			long maxRequestLength = Math.max(
-				MaxRequestLengthUtil.getBatchMaxRequestLength(),
-				MaxRequestLengthUtil.getSignedInMaxRequestLength());
+			long requestBodyMaxSize = Math.max(
+				RequestBodyMaxSizeUtil.getBatchRequestBodyMaxSize(),
+				RequestBodyMaxSizeUtil.getSignedInRequestBodyMaxSize());
 
-			if (contentLength > maxRequestLength) {
+			if (contentLength > requestBodyMaxSize) {
 				if (_log.isDebugEnabled()) {
 					_log.debug(
 						StringBundler.concat(
-							"Request body exceeds the maximum length of ",
-							maxRequestLength, " bytes"));
+							"Request body exceeds the maximum size of ",
+							requestBodyMaxSize, " bytes"));
 				}
 
 				httpServletResponse.setStatus(
@@ -62,20 +62,20 @@ public class MaxRequestLengthFilter extends BasePortalFilter {
 			}
 		}
 
-		MaxRequestLengthHttpServletRequestWrapper
-			maxRequestLengthHttpServletRequestWrapper =
-				new MaxRequestLengthHttpServletRequestWrapper(
+		RequestBodyMaxSizeHttpServletRequestWrapper
+			requestBodyMaxSizeHttpServletRequestWrapper =
+				new RequestBodyMaxSizeHttpServletRequestWrapper(
 					httpServletRequest, httpServletResponse);
 
 		try {
 			processFilter(
-				MaxRequestLengthFilter.class.getName(),
-				maxRequestLengthHttpServletRequestWrapper, httpServletResponse,
-				filterChain);
+				RequestBodyMaxSizeFilter.class.getName(),
+				requestBodyMaxSizeHttpServletRequestWrapper,
+				httpServletResponse, filterChain);
 		}
 		catch (Exception exception) {
-			if (!maxRequestLengthHttpServletRequestWrapper.
-					isMaxRequestLengthExceeded()) {
+			if (!requestBodyMaxSizeHttpServletRequestWrapper.
+					isRequestBodyMaxSizeExceeded()) {
 
 				throw exception;
 			}
@@ -83,6 +83,6 @@ public class MaxRequestLengthFilter extends BasePortalFilter {
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
-		MaxRequestLengthFilter.class);
+		RequestBodyMaxSizeFilter.class);
 
 }

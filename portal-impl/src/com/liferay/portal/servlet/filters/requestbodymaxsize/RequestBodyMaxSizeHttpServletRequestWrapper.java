@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-package com.liferay.portal.servlet.filters.maxrequestlength;
+package com.liferay.portal.servlet.filters.requestbodymaxsize;
 
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.WebKeys;
 
 import jakarta.servlet.ReadListener;
@@ -24,10 +24,10 @@ import java.io.InputStreamReader;
  * @author Alejandro Tardín
  * @author Jorge García Jiménez
  */
-public class MaxRequestLengthHttpServletRequestWrapper
+public class RequestBodyMaxSizeHttpServletRequestWrapper
 	extends HttpServletRequestWrapper {
 
-	public MaxRequestLengthHttpServletRequestWrapper(
+	public RequestBodyMaxSizeHttpServletRequestWrapper(
 		HttpServletRequest httpServletRequest,
 		HttpServletResponse httpServletResponse) {
 
@@ -39,7 +39,7 @@ public class MaxRequestLengthHttpServletRequestWrapper
 	@Override
 	public ServletInputStream getInputStream() throws IOException {
 		if (_servletInputStream == null) {
-			_servletInputStream = new MaxRequestLengthServletInputStream(
+			_servletInputStream = new RequestBodyMaxSizeServletInputStream(
 				super.getInputStream());
 		}
 
@@ -62,14 +62,14 @@ public class MaxRequestLengthHttpServletRequestWrapper
 		return _bufferedReader;
 	}
 
-	public boolean isMaxRequestLengthExceeded() {
-		return _maxRequestLengthExceeded;
+	public boolean isRequestBodyMaxSizeExceeded() {
+		return _requestBodyMaxSizeExceeded;
 	}
 
-	private void _rejectRequest(long maxRequestLength) throws IOException {
-		_maxRequestLengthExceeded = true;
+	private void _rejectRequest(long requestBodyMaxSize) throws IOException {
+		_requestBodyMaxSizeExceeded = true;
 
-		setAttribute(WebKeys.MAX_REQUEST_LENGTH_EXCEEDED, Boolean.TRUE);
+		setAttribute(WebKeys.REQUEST_BODY_MAX_SIZE_EXCEEDED, Boolean.TRUE);
 
 		if (!_httpServletResponse.isCommitted()) {
 			_httpServletResponse.setStatus(
@@ -79,16 +79,16 @@ public class MaxRequestLengthHttpServletRequestWrapper
 
 		throw new IOException(
 			StringBundler.concat(
-				"Request body exceeds the maximum length of ", maxRequestLength,
+				"Request body exceeds the maximum size of ", requestBodyMaxSize,
 				" bytes"));
 	}
 
 	private BufferedReader _bufferedReader;
 	private final HttpServletResponse _httpServletResponse;
-	private boolean _maxRequestLengthExceeded;
+	private boolean _requestBodyMaxSizeExceeded;
 	private ServletInputStream _servletInputStream;
 
-	private class MaxRequestLengthServletInputStream
+	private class RequestBodyMaxSizeServletInputStream
 		extends ServletInputStream {
 
 		@Override
@@ -140,7 +140,7 @@ public class MaxRequestLengthHttpServletRequestWrapper
 			_servletInputStream.setReadListener(readListener);
 		}
 
-		private MaxRequestLengthServletInputStream(
+		private RequestBodyMaxSizeServletInputStream(
 			ServletInputStream servletInputStream) {
 
 			_servletInputStream = servletInputStream;
@@ -149,11 +149,12 @@ public class MaxRequestLengthHttpServletRequestWrapper
 		private void _checkLength(int count) throws IOException {
 			_length += count;
 
-			long maxRequestLength = MaxRequestLengthUtil.getMaxRequestLength(
-				MaxRequestLengthHttpServletRequestWrapper.this);
+			long requestBodyMaxSize =
+				RequestBodyMaxSizeUtil.getRequestBodyMaxSize(
+					RequestBodyMaxSizeHttpServletRequestWrapper.this);
 
-			if (_length > maxRequestLength) {
-				_rejectRequest(maxRequestLength);
+			if (_length > requestBodyMaxSize) {
+				_rejectRequest(requestBodyMaxSize);
 			}
 		}
 

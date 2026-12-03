@@ -10,7 +10,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONSerializable;
 import com.liferay.portal.kernel.json.JSONSerializer;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.CamelCaseUtil;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.ListUtil;
@@ -56,7 +56,7 @@ public class JSONWebServiceInvokerAction implements JSONWebServiceAction {
 		if (command == null) {
 			try {
 				command = new String(
-					MaxRequestLengthUtil.read(httpServletRequest),
+					RequestBodyMaxSizeUtil.read(httpServletRequest),
 					StringPool.UTF8);
 			}
 			catch (IOException ioException) {

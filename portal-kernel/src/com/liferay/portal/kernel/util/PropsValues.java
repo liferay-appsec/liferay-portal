@@ -1296,15 +1296,6 @@ public class PropsValues {
 	public static final String MARKETPLACE_URL = PropsUtil.get(
 		PropsKeys.MARKETPLACE_URL);
 
-	public static final long MAX_REQUEST_LENGTH = GetterUtil.getLong(
-		PropsUtil.get(PropsKeys.MAX_REQUEST_LENGTH));
-
-	public static final long MAX_REQUEST_LENGTH_BATCH = GetterUtil.getLong(
-		PropsUtil.get(PropsKeys.MAX_REQUEST_LENGTH_BATCH));
-
-	public static final long MAX_REQUEST_LENGTH_SIGNED_IN = GetterUtil.getLong(
-		PropsUtil.get(PropsKeys.MAX_REQUEST_LENGTH_SIGNED_IN));
-
 	public static final boolean MEMBERSHIP_POLICY_AUTO_VERIFY =
 		GetterUtil.getBoolean(
 			PropsUtil.get(PropsKeys.MEMBERSHIP_POLICY_AUTO_VERIFY));
@@ -1927,6 +1918,16 @@ public class PropsValues {
 
 	public static final int RECENT_GROUPS_MAX_ELEMENTS = GetterUtil.getInteger(
 		PropsUtil.get(PropsKeys.RECENT_GROUPS_MAX_ELEMENTS));
+
+	public static final long REQUEST_BODY_BATCH_MAX_SIZE = GetterUtil.getLong(
+		PropsUtil.get(PropsKeys.REQUEST_BODY_BATCH_MAX_SIZE));
+
+	public static final long REQUEST_BODY_GUEST_MAX_SIZE = GetterUtil.getLong(
+		PropsUtil.get(PropsKeys.REQUEST_BODY_GUEST_MAX_SIZE));
+
+	public static final long REQUEST_BODY_SIGNED_IN_MAX_SIZE =
+		GetterUtil.getLong(
+			PropsUtil.get(PropsKeys.REQUEST_BODY_SIGNED_IN_MAX_SIZE));
 
 	public static final boolean REQUEST_HEADER_AUTH_IMPORT_FROM_LDAP =
 		GetterUtil.getBoolean(

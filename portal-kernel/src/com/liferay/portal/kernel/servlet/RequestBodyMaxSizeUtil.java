@@ -23,51 +23,51 @@ import java.io.InputStream;
 /**
  * @author Jorge García Jiménez
  */
-public class MaxRequestLengthUtil {
+public class RequestBodyMaxSizeUtil {
 
-	public static long getBatchMaxRequestLength() {
-		if (PropsValues.MAX_REQUEST_LENGTH_BATCH > 0) {
-			return PropsValues.MAX_REQUEST_LENGTH_BATCH;
+	public static long getBatchRequestBodyMaxSize() {
+		if (PropsValues.REQUEST_BODY_BATCH_MAX_SIZE > 0) {
+			return PropsValues.REQUEST_BODY_BATCH_MAX_SIZE;
 		}
 
 		return UploadServletRequestConfigurationProviderUtil.getMaxSize();
 	}
 
-	public static long getMaxRequestLength(
+	public static long getRequestBodyMaxSize(
 		HttpServletRequest httpServletRequest) {
 
 		if (_isSignedIn(httpServletRequest)) {
 			if (GetterUtil.getBoolean(
 					httpServletRequest.getAttribute(
-						WebKeys.MAX_REQUEST_LENGTH_BATCH))) {
+						WebKeys.REQUEST_BODY_MAX_SIZE_BATCH))) {
 
-				return getBatchMaxRequestLength();
+				return getBatchRequestBodyMaxSize();
 			}
 
-			return getSignedInMaxRequestLength();
+			return getSignedInRequestBodyMaxSize();
 		}
 
-		if (PropsValues.MAX_REQUEST_LENGTH > 0) {
-			return PropsValues.MAX_REQUEST_LENGTH;
+		if (PropsValues.REQUEST_BODY_GUEST_MAX_SIZE > 0) {
+			return PropsValues.REQUEST_BODY_GUEST_MAX_SIZE;
 		}
 
 		return 1024 * 1024;
 	}
 
-	public static long getSignedInMaxRequestLength() {
-		if (PropsValues.MAX_REQUEST_LENGTH_SIGNED_IN > 0) {
-			return PropsValues.MAX_REQUEST_LENGTH_SIGNED_IN;
+	public static long getSignedInRequestBodyMaxSize() {
+		if (PropsValues.REQUEST_BODY_SIGNED_IN_MAX_SIZE > 0) {
+			return PropsValues.REQUEST_BODY_SIGNED_IN_MAX_SIZE;
 		}
 
 		return UploadServletRequestConfigurationProviderUtil.getMaxSize();
 	}
 
-	public static boolean isMaxRequestLengthExceeded(
+	public static boolean isRequestBodyMaxSizeExceeded(
 		HttpServletRequest httpServletRequest) {
 
 		return GetterUtil.getBoolean(
 			httpServletRequest.getAttribute(
-				WebKeys.MAX_REQUEST_LENGTH_EXCEEDED));
+				WebKeys.REQUEST_BODY_MAX_SIZE_EXCEEDED));
 	}
 
 	public static byte[] read(HttpServletRequest httpServletRequest)
@@ -80,10 +80,10 @@ public class MaxRequestLengthUtil {
 			HttpServletRequest httpServletRequest, InputStream inputStream)
 		throws IOException {
 
-		long maxRequestLength = getMaxRequestLength(httpServletRequest);
+		long requestBodyMaxSize = getRequestBodyMaxSize(httpServletRequest);
 
-		if (httpServletRequest.getContentLengthLong() > maxRequestLength) {
-			_rejectRequest(httpServletRequest, maxRequestLength);
+		if (httpServletRequest.getContentLengthLong() > requestBodyMaxSize) {
+			_rejectRequest(httpServletRequest, requestBodyMaxSize);
 		}
 
 		UnsyncByteArrayOutputStream unsyncByteArrayOutputStream =
@@ -92,14 +92,14 @@ public class MaxRequestLengthUtil {
 		byte[] bytes = new byte[8192];
 		int read = 0;
 
-		while ((unsyncByteArrayOutputStream.size() <= maxRequestLength) &&
+		while ((unsyncByteArrayOutputStream.size() <= requestBodyMaxSize) &&
 			   ((read = inputStream.read(bytes)) != -1)) {
 
 			unsyncByteArrayOutputStream.write(bytes, 0, read);
 		}
 
-		if (unsyncByteArrayOutputStream.size() > maxRequestLength) {
-			_rejectRequest(httpServletRequest, maxRequestLength);
+		if (unsyncByteArrayOutputStream.size() > requestBodyMaxSize) {
+			_rejectRequest(httpServletRequest, requestBodyMaxSize);
 		}
 
 		return unsyncByteArrayOutputStream.toByteArray();
@@ -125,15 +125,15 @@ public class MaxRequestLengthUtil {
 	}
 
 	private static void _rejectRequest(
-			HttpServletRequest httpServletRequest, long maxRequestLength)
+			HttpServletRequest httpServletRequest, long requestBodyMaxSize)
 		throws IOException {
 
 		httpServletRequest.setAttribute(
-			WebKeys.MAX_REQUEST_LENGTH_EXCEEDED, Boolean.TRUE);
+			WebKeys.REQUEST_BODY_MAX_SIZE_EXCEEDED, Boolean.TRUE);
 
 		throw new IOException(
 			StringBundler.concat(
-				"Request body exceeds the maximum length of ", maxRequestLength,
+				"Request body exceeds the maximum size of ", requestBodyMaxSize,
 				" bytes"));
 	}
 

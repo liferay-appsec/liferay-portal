@@ -243,7 +243,7 @@ public class JSONWebServiceServiceActionTest
 
 		try (SafeCloseable safeCloseable =
 				PropsValuesTestUtil.swapWithSafeCloseable(
-					"MAX_REQUEST_LENGTH", (long)json.length() - 1)) {
+					"REQUEST_BODY_GUEST_MAX_SIZE", (long)json.length() - 1)) {
 
 			MockHttpServletRequest mockHttpServletRequest =
 				createInvokerHttpServletRequest(json);
@@ -273,7 +273,7 @@ public class JSONWebServiceServiceActionTest
 						(HttpServletRequest)invocation.getMock();
 
 					httpServletRequest.setAttribute(
-						WebKeys.MAX_REQUEST_LENGTH_EXCEEDED, Boolean.TRUE);
+						WebKeys.REQUEST_BODY_MAX_SIZE_EXCEEDED, Boolean.TRUE);
 
 					throw new IOException();
 				}

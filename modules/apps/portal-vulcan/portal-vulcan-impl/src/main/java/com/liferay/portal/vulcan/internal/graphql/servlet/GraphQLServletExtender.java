@@ -37,7 +37,7 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.util.CamelCaseUtil;
 import com.liferay.portal.kernel.util.ClassUtil;
 import com.liferay.portal.kernel.util.ContentTypes;
@@ -1447,10 +1447,10 @@ public class GraphQLServletExtender {
 		throws IOException {
 
 		try {
-			return MaxRequestLengthUtil.read(httpServletRequest);
+			return RequestBodyMaxSizeUtil.read(httpServletRequest);
 		}
 		catch (IOException ioException) {
-			if (!MaxRequestLengthUtil.isMaxRequestLengthExceeded(
+			if (!RequestBodyMaxSizeUtil.isRequestBodyMaxSizeExceeded(
 					httpServletRequest)) {
 
 				throw ioException;

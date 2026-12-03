@@ -14,7 +14,7 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
-import com.liferay.portal.kernel.servlet.MaxRequestLengthUtil;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.upload.UploadException;
 import com.liferay.portal.kernel.util.ClassUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -97,7 +97,7 @@ public class JSONWebServiceServiceAction extends JSONServiceAction {
 
 				return JSONFactoryUtil.getNullJSON();
 			}
-			else if (MaxRequestLengthUtil.isMaxRequestLengthExceeded(
+			else if (RequestBodyMaxSizeUtil.isRequestBodyMaxSizeExceeded(
 						httpServletRequest)) {
 
 				if (_log.isDebugEnabled()) {
