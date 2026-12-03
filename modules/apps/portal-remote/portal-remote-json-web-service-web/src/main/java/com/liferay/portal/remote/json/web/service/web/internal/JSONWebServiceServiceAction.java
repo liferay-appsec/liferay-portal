@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.servlet.RequestBodyMaxSizeUtil;
 import com.liferay.portal.kernel.upload.UploadException;
 import com.liferay.portal.kernel.util.ClassUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -75,11 +76,11 @@ public class JSONWebServiceServiceAction extends JSONServiceAction {
 			return JSONFactoryUtil.getNullJSON();
 		}
 		catch (Throwable throwable) {
-			int status = 0;
-
 			if (throwable instanceof InvocationTargetException) {
 				throwable = throwable.getCause();
 			}
+
+			int status = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
 
 			if (throwable instanceof NoSuchJSONWebServiceException) {
 				status = HttpServletResponse.SC_NOT_FOUND;
@@ -96,8 +97,17 @@ public class JSONWebServiceServiceAction extends JSONServiceAction {
 
 				return JSONFactoryUtil.getNullJSON();
 			}
-			else {
-				status = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+			else if (RequestBodyMaxSizeUtil.isRequestBodyMaxSizeExceeded(
+						httpServletRequest)) {
+
+				if (_log.isDebugEnabled()) {
+					_log.debug(getThrowableMessage(throwable), throwable);
+				}
+
+				httpServletResponse.setStatus(
+					HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+
+				return JSONFactoryUtil.getNullJSON();
 			}
 
 			if (_log.isDebugEnabled()) {
