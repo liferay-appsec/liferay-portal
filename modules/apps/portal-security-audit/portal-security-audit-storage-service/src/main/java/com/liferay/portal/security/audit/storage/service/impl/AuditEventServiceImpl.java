@@ -5,17 +5,12 @@
 
 package com.liferay.portal.security.audit.storage.service.impl;
 
-import com.liferay.account.constants.AccountRoleConstants;
-import com.liferay.account.model.AccountRole;
-import com.liferay.account.service.AccountRoleLocalService;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.change.tracking.CTAware;
 import com.liferay.portal.kernel.exception.PortalException;
-import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
-import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.OrderByComparator;
@@ -142,32 +137,14 @@ public class AuditEventServiceImpl extends AuditEventServiceBaseImpl {
 			return;
 		}
 
-		if (ArrayUtil.isEmpty(accountEntryIds)) {
+		if (!ArrayUtil.containsAll(
+				auditEventLocalService.getAdministeredAccountEntryIds(
+					companyId, permissionChecker.getUserId()),
+				accountEntryIds)) {
+
 			throw new PrincipalException();
 		}
-
-		Role role = _roleLocalService.getRole(
-			companyId,
-			AccountRoleConstants.REQUIRED_ROLE_NAME_ACCOUNT_ADMINISTRATOR);
-
-		AccountRole accountRole =
-			_accountRoleLocalService.getAccountRoleByRoleId(role.getRoleId());
-
-		for (long accountEntryId : accountEntryIds) {
-			if (!_accountRoleLocalService.hasUserAccountRole(
-					accountEntryId, accountRole.getAccountRoleId(),
-					permissionChecker.getUserId())) {
-
-				throw new PrincipalException();
-			}
-		}
 	}
-
-	@Reference
-	private AccountRoleLocalService _accountRoleLocalService;
-
-	@Reference
-	private RoleLocalService _roleLocalService;
 
 	@Reference
 	private UserLocalService _userLocalService;

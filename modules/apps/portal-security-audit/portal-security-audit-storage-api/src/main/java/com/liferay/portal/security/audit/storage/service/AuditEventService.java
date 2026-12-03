@@ -96,4 +96,4 @@ public interface AuditEventService extends BaseService {
 	public String getOSGiServiceIdentifier();
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-2104087296
+// LIFERAY-SERVICE-BUILDER-HASH:-1057091367
