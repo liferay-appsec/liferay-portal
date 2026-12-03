@@ -38,6 +38,14 @@ public class AIHubCellAuthorizationTokenProviderImpl
 			long companyId, long userId)
 		throws PortalException {
 
+		return getAuthorizationTokenJSONObject(companyId, null, userId);
+	}
+
+	@Override
+	public JSONObject getAuthorizationTokenJSONObject(
+			long companyId, String mcpServerURL, long userId)
+		throws PortalException {
+
 		AIHubCellConfiguration aiHubCellConfiguration =
 			_configurationProvider.getCompanyConfiguration(
 				AIHubCellConfiguration.class, companyId);
