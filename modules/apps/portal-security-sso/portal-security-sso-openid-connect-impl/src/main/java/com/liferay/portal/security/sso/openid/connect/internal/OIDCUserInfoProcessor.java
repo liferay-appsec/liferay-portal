@@ -245,7 +245,10 @@ public class OIDCUserInfoProcessor {
 		String matcherField = oAuthClientEntry.getMatcherField();
 
 		User user = _fetchUser(
-			companyId, emailAddress, issuer, matcherField, screenName, subject);
+			companyId, emailAddress,
+			GetterUtil.getBoolean(
+				userInfoJSONObject.get("email_verified"), true),
+			issuer, matcherField, screenName, subject);
 
 		JSONObject contactMapperJSONObject =
 			userInfoMapperJSONObject.getJSONObject("contact");
@@ -440,8 +443,8 @@ public class OIDCUserInfoProcessor {
 	}
 
 	private User _fetchUser(
-		long companyId, String emailAddress, String issuer, String matcherField,
-		String screenName, String subject) {
+		long companyId, String emailAddress, boolean emailVerified,
+		String issuer, String matcherField, String screenName, String subject) {
 
 		OpenIdConnectUser openIdConnectUser =
 			_openIdConnectUserLocalService.fetchOpenIdConnectUser(
@@ -451,6 +454,10 @@ public class OIDCUserInfoProcessor {
 			return _userLocalService.fetchUser(openIdConnectUser.getUserId());
 		}
 		else if (matcherField.equals("email")) {
+			if (!emailVerified) {
+				return null;
+			}
+
 			return _userLocalService.fetchUserByEmailAddress(
 				companyId, emailAddress);
 		}
