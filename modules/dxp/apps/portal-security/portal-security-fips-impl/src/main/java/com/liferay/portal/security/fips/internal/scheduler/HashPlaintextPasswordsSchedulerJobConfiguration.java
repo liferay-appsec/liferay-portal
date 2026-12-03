@@ -12,6 +12,8 @@ import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
@@ -21,6 +23,9 @@ import com.liferay.portal.kernel.security.fips.FIPSModeValidator;
 import com.liferay.portal.kernel.security.pwd.PasswordEncryptor;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.transaction.Propagation;
+import com.liferay.portal.kernel.transaction.TransactionConfig;
+import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.PwdGenerator;
 
 import java.util.Date;
@@ -103,9 +108,7 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 					password = PwdGenerator.getPassword(20);
 				}
 
-				_userLocalService.updatePassword(
-					user.getUserId(), password, password,
-					user.isPasswordReset(), true);
+				_updatePassword(password, user);
 			}
 
 			User user = users.get(users.size() - 1);
@@ -114,10 +117,52 @@ public class HashPlaintextPasswordsSchedulerJobConfiguration
 		}
 	}
 
+	private void _updatePassword(String password, User user) {
+		try {
+			TransactionInvokerUtil.invoke(
+				_transactionConfig,
+				() -> {
+					User latestUser = _userLocalService.fetchUser(
+						user.getUserId());
+
+					// Leave a user who changed after the query, by signing in
+					// for example, to the next run
+
+					if ((latestUser == null) ||
+						(latestUser.getMvccVersion() !=
+							user.getMvccVersion())) {
+
+						return null;
+					}
+
+					_userLocalService.updatePassword(
+						user.getUserId(), password, password,
+						user.isPasswordReset(), true);
+
+					return null;
+				});
+		}
+		catch (Throwable throwable) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					"Unable to hash the plaintext password of user " +
+						user.getUserId(),
+					throwable);
+			}
+		}
+	}
+
 	private static final int _BATCH_SIZE = 100;
 
 	private static final String _PASSWORD_PREFIX_NONE =
 		"{" + PasswordEncryptor.TYPE_NONE + "}";
+
+	private static final Log _log = LogFactoryUtil.getLog(
+		HashPlaintextPasswordsSchedulerJobConfiguration.class);
+
+	private static final TransactionConfig _transactionConfig =
+		TransactionConfig.Factory.create(
+			Propagation.REQUIRED, new Class<?>[] {Exception.class});
 
 	@Reference
 	private CompanyLocalService _companyLocalService;
