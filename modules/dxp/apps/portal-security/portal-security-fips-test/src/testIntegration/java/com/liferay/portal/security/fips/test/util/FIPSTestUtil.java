@@ -15,6 +15,7 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
+import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
 import com.liferay.portal.kernel.test.util.BundleContextTestUtil;
 import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
@@ -50,29 +51,16 @@ public class FIPSTestUtil {
 			createFIPSCleanUpPortalInstanceLifecycleListener()
 		throws Exception {
 
-		// The cleanup listener stays disabled in tests, so create it
+		return (PortalInstanceLifecycleListener)_newInstance(
+			_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER);
+	}
 
-		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
-			FIPSTestUtil.class);
+	public static SchedulerJobConfiguration
+			createHashPlaintextPasswordsSchedulerJobConfiguration()
+		throws Exception {
 
-		for (Bundle bundle : bundleContext.getBundles()) {
-			if (!Objects.equals(
-					bundle.getSymbolicName(),
-					"com.liferay.portal.security.fips.impl")) {
-
-				continue;
-			}
-
-			Class<?> clazz = bundle.loadClass(
-				_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER);
-
-			Constructor<?> constructor = clazz.getConstructor();
-
-			return (PortalInstanceLifecycleListener)constructor.newInstance();
-		}
-
-		throw new IllegalStateException(
-			"Unable to find bundle com.liferay.portal.security.fips.impl");
+		return (SchedulerJobConfiguration)_newInstance(
+			_CLASS_NAME_HASH_PLAINTEXT_PASSWORDS_SCHEDULER_JOB_CONFIGURATION);
 	}
 
 	public static SafeCloseable enableFIPSModeWithSafeCloseable()
@@ -166,6 +154,33 @@ public class FIPSTestUtil {
 		}
 	}
 
+	private static Object _newInstance(String className) throws Exception {
+
+		// The cleanup listener and the hashing job stay disabled in tests, so
+		// create them
+
+		BundleContext bundleContext = BundleContextTestUtil.getBundleContext(
+			FIPSTestUtil.class);
+
+		for (Bundle bundle : bundleContext.getBundles()) {
+			if (!Objects.equals(
+					bundle.getSymbolicName(),
+					"com.liferay.portal.security.fips.impl")) {
+
+				continue;
+			}
+
+			Class<?> clazz = bundle.loadClass(className);
+
+			Constructor<?> constructor = clazz.getConstructor();
+
+			return constructor.newInstance();
+		}
+
+		throw new IllegalStateException(
+			"Unable to find bundle com.liferay.portal.security.fips.impl");
+	}
+
 	private static void _setGatedComponentsEnabled(boolean enabled)
 		throws Exception {
 
@@ -200,12 +215,16 @@ public class FIPSTestUtil {
 					continue;
 				}
 
-				// Leave the cleanup listener disabled, because an enabled one
-				// cleans up every company, the default one included
+				// Leave the cleanup listener and the hashing job disabled,
+				// because enabled ones change every company, the default one
+				// included
 
 				if (Objects.equals(
 						componentDescriptionDTO.name,
-						_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER)) {
+						_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER) ||
+					Objects.equals(
+						componentDescriptionDTO.name,
+						_CLASS_NAME_HASH_PLAINTEXT_PASSWORDS_SCHEDULER_JOB_CONFIGURATION)) {
 
 					continue;
 				}
@@ -235,5 +254,10 @@ public class FIPSTestUtil {
 		_CLASS_NAME_FIPS_CLEAN_UP_PORTAL_INSTANCE_LIFECYCLE_LISTENER =
 			"com.liferay.portal.security.fips.internal.instance.lifecycle." +
 				"FIPSCleanUpPortalInstanceLifecycleListener";
+
+	private static final String
+		_CLASS_NAME_HASH_PLAINTEXT_PASSWORDS_SCHEDULER_JOB_CONFIGURATION =
+			"com.liferay.portal.security.fips.internal.scheduler." +
+				"HashPlaintextPasswordsSchedulerJobConfiguration";
 
 }
