@@ -62,7 +62,7 @@ public class JSONMessageBodyReader extends BaseMessageBodyReader {
 		}
 
 		_httpServletRequest.setAttribute(
-			WebKeys.REQUEST_BODY_MAX_SIZE_BATCH, Boolean.TRUE);
+			WebKeys.REQUEST_BODY_BATCH, Boolean.TRUE);
 
 		byte[] bytes = RequestBodyMaxSizeUtil.read(
 			_httpServletRequest, inputStream);

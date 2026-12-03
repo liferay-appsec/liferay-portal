@@ -25,7 +25,7 @@ import java.io.InputStream;
  */
 public class RequestBodyMaxSizeUtil {
 
-	public static long getBatchRequestBodyMaxSize() {
+	public static long getRequestBodyBatchMaxSize() {
 		if (PropsValues.REQUEST_BODY_BATCH_MAX_SIZE > 0) {
 			return PropsValues.REQUEST_BODY_BATCH_MAX_SIZE;
 		}
@@ -39,12 +39,12 @@ public class RequestBodyMaxSizeUtil {
 		if (_isSignedIn(httpServletRequest)) {
 			if (GetterUtil.getBoolean(
 					httpServletRequest.getAttribute(
-						WebKeys.REQUEST_BODY_MAX_SIZE_BATCH))) {
+						WebKeys.REQUEST_BODY_BATCH))) {
 
-				return getBatchRequestBodyMaxSize();
+				return getRequestBodyBatchMaxSize();
 			}
 
-			return getSignedInRequestBodyMaxSize();
+			return getRequestBodySignedInMaxSize();
 		}
 
 		if (PropsValues.REQUEST_BODY_GUEST_MAX_SIZE > 0) {
@@ -54,7 +54,7 @@ public class RequestBodyMaxSizeUtil {
 		return 1024 * 1024;
 	}
 
-	public static long getSignedInRequestBodyMaxSize() {
+	public static long getRequestBodySignedInMaxSize() {
 		if (PropsValues.REQUEST_BODY_SIGNED_IN_MAX_SIZE > 0) {
 			return PropsValues.REQUEST_BODY_SIGNED_IN_MAX_SIZE;
 		}

@@ -44,8 +44,8 @@ public class RequestBodyMaxSizeFilter extends BasePortalFilter {
 
 		if (contentLength > 0) {
 			long requestBodyMaxSize = Math.max(
-				RequestBodyMaxSizeUtil.getBatchRequestBodyMaxSize(),
-				RequestBodyMaxSizeUtil.getSignedInRequestBodyMaxSize());
+				RequestBodyMaxSizeUtil.getRequestBodyBatchMaxSize(),
+				RequestBodyMaxSizeUtil.getRequestBodySignedInMaxSize());
 
 			if (contentLength > requestBodyMaxSize) {
 				if (_log.isDebugEnabled()) {

@@ -315,7 +315,7 @@ public class RequestBodyMaxSizeFilterTest {
 				InputStream inputStream = servletRequest.getInputStream();
 
 				servletRequest.setAttribute(
-					WebKeys.REQUEST_BODY_MAX_SIZE_BATCH, Boolean.TRUE);
+					WebKeys.REQUEST_BODY_BATCH, Boolean.TRUE);
 
 				inputStream.readAllBytes();
 			});
