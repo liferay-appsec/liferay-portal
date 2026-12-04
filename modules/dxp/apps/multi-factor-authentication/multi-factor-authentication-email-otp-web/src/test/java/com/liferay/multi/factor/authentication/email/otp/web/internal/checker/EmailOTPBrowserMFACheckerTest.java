@@ -5,6 +5,8 @@
 
 package com.liferay.multi.factor.authentication.email.otp.web.internal.checker;
 
+import com.liferay.multi.factor.authentication.email.otp.service.MFAEmailOTPEntryLocalService;
+import com.liferay.multi.factor.authentication.email.otp.web.internal.constants.MFAEmailOTPWebKeys;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.audit.AuditMessage;
@@ -12,11 +14,16 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
+
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpSession;
 
 import org.junit.AfterClass;
 import org.junit.Assert;
@@ -25,11 +32,15 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
+import org.mockito.Answers;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
+
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
  * @author Stian Sigvartsen
@@ -132,6 +143,81 @@ public class EmailOTPBrowserMFACheckerTest {
 			"te***1@liferay.com",
 			EmailOTPBrowserMFAChecker.obfuscateEmailAddress(
 				"test11@liferay.com"));
+	}
+
+	@Test
+	public void testVerifyBrowserRequest() throws Exception {
+		EmailOTPBrowserMFAChecker emailOTPBrowserMFAChecker =
+			new EmailOTPBrowserMFAChecker();
+
+		UserLocalService userLocalService = Mockito.mock(
+			UserLocalService.class);
+
+		User user = Mockito.mock(User.class);
+
+		Mockito.when(
+			userLocalService.fetchUser(Mockito.anyLong())
+		).thenReturn(
+			user
+		);
+
+		Portal portal = Mockito.mock(Portal.class);
+
+		Mockito.when(
+			portal.getOriginalServletRequest(Mockito.any())
+		).thenAnswer(
+			invocation -> invocation.getArgument(0)
+		);
+
+		ReflectionTestUtil.setFieldValue(
+			emailOTPBrowserMFAChecker, "_mfaEmailOTPEntryLocalService",
+			Mockito.mock(MFAEmailOTPEntryLocalService.class));
+		ReflectionTestUtil.setFieldValue(
+			emailOTPBrowserMFAChecker, "_portal", portal);
+		ReflectionTestUtil.setFieldValue(
+			emailOTPBrowserMFAChecker, "_userLocalService", userLocalService);
+
+		MockHttpServletRequest mockHttpServletRequest =
+			new MockHttpServletRequest();
+
+		String otp = RandomTestUtil.randomString();
+
+		mockHttpServletRequest.setParameter("otp", otp);
+
+		HttpSession httpSession = mockHttpServletRequest.getSession();
+
+		httpSession.setAttribute(MFAEmailOTPWebKeys.MFA_EMAIL_OTP, otp);
+		httpSession.setAttribute(
+			MFAEmailOTPWebKeys.MFA_EMAIL_OTP_USER_ID,
+			RandomTestUtil.randomLong());
+
+		long userId = RandomTestUtil.randomLong();
+
+		Assert.assertFalse(
+			emailOTPBrowserMFAChecker.verifyBrowserRequest(
+				mockHttpServletRequest, new MockHttpServletResponse(), userId));
+
+		Mockito.when(
+			user.getEmailAddress()
+		).thenReturn(
+			RandomTestUtil.randomString() + "@liferay.com"
+		);
+
+		ReflectionTestUtil.setFieldValue(
+			emailOTPBrowserMFAChecker, "_servletContext",
+			Mockito.mock(ServletContext.class, Answers.RETURNS_MOCKS));
+
+		emailOTPBrowserMFAChecker.includeBrowserVerification(
+			mockHttpServletRequest, new MockHttpServletResponse(), userId);
+
+		Assert.assertNull(
+			httpSession.getAttribute(MFAEmailOTPWebKeys.MFA_EMAIL_OTP));
+
+		httpSession.setAttribute(MFAEmailOTPWebKeys.MFA_EMAIL_OTP, otp);
+
+		Assert.assertTrue(
+			emailOTPBrowserMFAChecker.verifyBrowserRequest(
+				mockHttpServletRequest, new MockHttpServletResponse(), userId));
 	}
 
 	private void _assertAuditMessage(
