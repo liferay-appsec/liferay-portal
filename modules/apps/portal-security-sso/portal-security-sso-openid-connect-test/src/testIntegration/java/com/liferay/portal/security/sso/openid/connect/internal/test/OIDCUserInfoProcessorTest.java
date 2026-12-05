@@ -218,6 +218,8 @@ public class OIDCUserInfoProcessorTest {
 		try (SafeCloseable safeCloseable1 = _updateSecurityWithSafeCloseable(
 				true)) {
 
+			_testProcessUserInfoWithUnverifiedEmailAddress();
+
 			_testProcessUserInfo(
 				new String[0], "email", new String[0],
 				_customOIDCUserInfoMapperJSON);
@@ -557,6 +559,48 @@ public class OIDCUserInfoProcessorTest {
 
 			Assert.assertEquals(
 				userInfoJSONObject.get(value), expandoValue.getData());
+		}
+	}
+
+	private void _testProcessUserInfoWithUnverifiedEmailAddress()
+		throws Exception {
+
+		String subject = PortalUUIDUtil.generate();
+
+		try (SafeCloseable safeCloseable =
+				_updateOAuthClientEntryWithSafeCloseable(
+					_customOIDCUserInfoMapperJSON)) {
+
+			User user = UserTestUtil.addUser();
+
+			ReflectionTestUtil.invoke(
+				_oidcUserInfoProcessor, "processUserInfo",
+				new Class<?>[] {
+					long.class, String.class, OAuthClientEntry.class,
+					ServiceContext.class, String.class
+				},
+				TestPropsValues.getCompanyId(), _ISSUER, _getOAuthClientEntry(),
+				_serviceContext,
+				JSONUtil.put(
+					"email", user.getEmailAddress()
+				).put(
+					"email_verified", false
+				).put(
+					"family_name", StringUtil.randomString()
+				).put(
+					"given_name", StringUtil.randomString()
+				).put(
+					"preferred_username", StringUtil.randomString()
+				).put(
+					"sub", subject
+				).toString());
+
+			Assert.fail();
+		}
+		catch (Exception exception) {
+			Assert.assertNull(
+				_openIdConnectUserLocalService.fetchOpenIdConnectUser(
+					TestPropsValues.getCompanyId(), _ISSUER, subject));
 		}
 	}
 
