@@ -66,43 +66,48 @@ public class PwdAuthenticator {
 
 			return true;
 		}
-		else if (GetterUtil.getBoolean(
-					PropsUtil.get(PropsKeys.AUTH_MAC_ALLOW))) {
 
-			try {
-				MessageDigest digester = MessageDigest.getInstance(
-					PropsUtil.get(PropsKeys.AUTH_MAC_ALGORITHM));
+		return authenticateByMac(login, clearTextPassword);
+	}
 
-				digester.update(login.getBytes(StringPool.UTF8));
+	public static boolean authenticateByMac(
+		String login, String clearTextPassword) {
 
-				String shardKey = PropsUtil.get(PropsKeys.AUTH_MAC_SHARED_KEY);
-
-				if (Validator.isNull(shardKey)) {
-					if (_log.isWarnEnabled()) {
-						_log.warn(
-							"Please set the property " +
-								PropsKeys.AUTH_MAC_SHARED_KEY);
-					}
-
-					return false;
-				}
-
-				encryptedPassword = Base64.encode(
-					digester.digest(shardKey.getBytes(StringPool.UTF8)));
-
-				return MessageDigest.isEqual(
-					clearTextPassword.getBytes(StandardCharsets.UTF_8),
-					encryptedPassword.getBytes(StandardCharsets.UTF_8));
-			}
-			catch (NoSuchAlgorithmException noSuchAlgorithmException) {
-				throw new SystemException(noSuchAlgorithmException);
-			}
-			catch (UnsupportedEncodingException unsupportedEncodingException) {
-				throw new SystemException(unsupportedEncodingException);
-			}
+		if (!GetterUtil.getBoolean(PropsUtil.get(PropsKeys.AUTH_MAC_ALLOW))) {
+			return false;
 		}
 
-		return false;
+		try {
+			MessageDigest digester = MessageDigest.getInstance(
+				PropsUtil.get(PropsKeys.AUTH_MAC_ALGORITHM));
+
+			digester.update(login.getBytes(StringPool.UTF8));
+
+			String shardKey = PropsUtil.get(PropsKeys.AUTH_MAC_SHARED_KEY);
+
+			if (Validator.isNull(shardKey)) {
+				if (_log.isWarnEnabled()) {
+					_log.warn(
+						"Please set the property " +
+							PropsKeys.AUTH_MAC_SHARED_KEY);
+				}
+
+				return false;
+			}
+
+			String encryptedPassword = Base64.encode(
+				digester.digest(shardKey.getBytes(StringPool.UTF8)));
+
+			return MessageDigest.isEqual(
+				clearTextPassword.getBytes(StandardCharsets.UTF_8),
+				encryptedPassword.getBytes(StandardCharsets.UTF_8));
+		}
+		catch (NoSuchAlgorithmException noSuchAlgorithmException) {
+			throw new SystemException(noSuchAlgorithmException);
+		}
+		catch (UnsupportedEncodingException unsupportedEncodingException) {
+			throw new SystemException(unsupportedEncodingException);
+		}
 	}
 
 	public static void pretendToAuthenticate() throws PwdEncryptorException {
