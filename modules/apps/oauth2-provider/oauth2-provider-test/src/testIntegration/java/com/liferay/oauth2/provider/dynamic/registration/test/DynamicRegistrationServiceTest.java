@@ -36,6 +36,8 @@ import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.security.audit.AuditMessageProcessor;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
@@ -508,7 +510,8 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 
 		// Enforce the limit for a bracketed IPv6 host with or without a port
 
-		String clientHost = RandomTestUtil.randomString();
+		String clientHost = StringUtil.toLowerCase(
+			RandomTestUtil.randomString());
 
 		_testRegisterInOpenModeEnforcesRateLimit(
 			new String[] {
@@ -517,14 +520,15 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 					RandomTestUtil.randomInt(1025, 65535)),
 				"[" + clientHost + "]:9090", clientHost
 			},
-			"[" + clientHost + "]");
+			"[" + clientHost + "]", clientHost);
 
 		// Enforce the limit for a plain request host
 
-		clientHost = RandomTestUtil.randomString();
+		clientHost = StringUtil.toLowerCase(RandomTestUtil.randomString());
 
 		_testRegisterInOpenModeEnforcesRateLimit(
-			new String[] {clientHost, clientHost, clientHost}, clientHost);
+			new String[] {clientHost, clientHost, clientHost}, clientHost,
+			clientHost);
 	}
 
 	@Test
@@ -1226,7 +1230,8 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 	}
 
 	private void _testRegisterInOpenModeEnforcesRateLimit(
-			String[] acceptedHosts, String hostExceedingLimit)
+			String[] acceptedHosts, String hostExceedingLimit,
+			String normalizedHost)
 		throws Exception {
 
 		WebTarget registerWebTarget = getRegisterWebTarget();
@@ -1261,12 +1266,30 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 
 			invocationBuilder.header("X-Forwarded-For", hostExceedingLimit);
 
-			Response response = invocationBuilder.method(
-				"post", Entity.json(body));
+			try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+					"com.liferay.oauth2.provider.rest.internal.endpoint." +
+						"dynamic.registration.container.request.filter." +
+							"DynamicRegistrationServiceContainerRequestFilter",
+					LoggerTestUtil.WARN)) {
 
-			Assert.assertEquals(429, response.getStatus());
-			Assert.assertEquals("rate_limited", parseError(response));
-			Assert.assertNotNull(response.getHeaderString("Retry-After"));
+				Response response = invocationBuilder.method(
+					"post", Entity.json(body));
+
+				Assert.assertEquals(429, response.getStatus());
+				Assert.assertEquals("rate_limited", parseError(response));
+				Assert.assertNotNull(response.getHeaderString("Retry-After"));
+
+				Assert.assertEquals(
+					Collections.singletonList(
+						StringBundler.concat(
+							"Open registration from \"", normalizedHost,
+							"\" for company ", TestPropsValues.getCompanyId(),
+							" exceeded the rate limit and will be allowed ",
+							"again in ",
+							response.getHeaderString("Retry-After"),
+							" seconds")),
+					logCapture.getMessages());
+			}
 		}
 	}
 
