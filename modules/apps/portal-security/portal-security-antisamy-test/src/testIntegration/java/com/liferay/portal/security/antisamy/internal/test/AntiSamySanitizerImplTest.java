@@ -15,12 +15,12 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
-import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
+import java.util.Arrays;
 import java.util.HashMap;
 
 import org.junit.Assert;
@@ -77,14 +77,18 @@ public class AntiSamySanitizerImplTest {
 
 		try {
 			Assert.assertEquals(svg, _sanitize(className, svg));
-			Assert.assertEquals(
-				StringPool.BLANK, _sanitize(className + "Rel", svg));
+
+			_testSanitize(
+				className + "Rel", StringPool.BLANK, svg,
+				_MESSAGE_SVG_TAG_FILTERED, _MESSAGE_CIRCLE_TAG_EMPTY);
 		}
 		finally {
 			ConfigurationTestUtil.deleteFactoryConfiguration(pid, factoryPid);
 		}
 
-		Assert.assertEquals(StringPool.BLANK, _sanitize(className, svg));
+		_testSanitize(
+			className, StringPool.BLANK, svg, _MESSAGE_SVG_TAG_FILTERED,
+			_MESSAGE_CIRCLE_TAG_EMPTY);
 	}
 
 	@Test
@@ -102,7 +106,8 @@ public class AntiSamySanitizerImplTest {
 	}
 
 	private void _testSanitize(
-			String className, String expectedValue, String value)
+			String className, String expectedValue, String value,
+			String... expectedMessages)
 		throws Exception {
 
 		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
@@ -112,9 +117,19 @@ public class AntiSamySanitizerImplTest {
 
 			Assert.assertEquals(expectedValue, _sanitize(className, value));
 
-			Assert.assertTrue(ListUtil.isEmpty(logCapture.getLogEntries()));
+			Assert.assertEquals(
+				Arrays.asList(expectedMessages), logCapture.getMessages());
 		}
 	}
+
+	private static final String _MESSAGE_CIRCLE_TAG_EMPTY =
+		"The circle tag was empty, and therefore we could not process it. " +
+			"The rest of the message is intact, and its removal should not " +
+				"have any side effects.";
+
+	private static final String _MESSAGE_SVG_TAG_FILTERED =
+		"The svg tag has been filtered for security reasons. The contents of " +
+			"the tag will remain in place.";
 
 	@Inject(
 		filter = "component.name=com.liferay.portal.security.antisamy.internal.AntiSamySanitizerImpl"
