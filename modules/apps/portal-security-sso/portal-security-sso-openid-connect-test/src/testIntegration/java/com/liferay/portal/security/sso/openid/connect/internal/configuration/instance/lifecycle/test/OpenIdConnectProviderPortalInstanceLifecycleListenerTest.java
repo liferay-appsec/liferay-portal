@@ -7,6 +7,7 @@ package com.liferay.portal.security.sso.openid.connect.internal.configuration.in
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.oauth.client.persistence.constants.OAuthClientEntryConstants;
+import com.liferay.oauth.client.persistence.exception.NoSuchOAuthClientASLocalMetadataException;
 import com.liferay.oauth.client.persistence.model.OAuthClientASLocalMetadata;
 import com.liferay.oauth.client.persistence.model.OAuthClientEntry;
 import com.liferay.oauth.client.persistence.service.OAuthClientASLocalMetadataLocalService;
@@ -24,6 +25,7 @@ import com.liferay.portal.kernel.util.Base64;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
@@ -349,15 +351,25 @@ public class OpenIdConnectProviderPortalInstanceLifecycleListenerTest {
 					"http://" + RandomTestUtil.randomString()
 				).build());
 
-			List<String> messages = logCapture.getMessages();
+			_managedServiceFactory.deleted(pid);
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
-				"Unable to update OAuth client entry", messages.get(0));
+				"Unable to update OAuth client entry", logEntry.getMessage());
 
-			Assert.assertEquals(messages.toString(), 1, messages.size());
+			logEntry = logEntries.get(1);
+
+			Throwable throwable = logEntry.getThrowable();
+
+			Assert.assertEquals(
+				NoSuchOAuthClientASLocalMetadataException.class,
+				throwable.getClass());
+
+			Assert.assertEquals(logEntries.toString(), 2, logEntries.size());
 		}
-
-		_managedServiceFactory.deleted(pid);
 
 		OAuthClientASLocalMetadata oAuthClientASLocalMetadata =
 			_oAuthClientASLocalMetadataLocalService.
@@ -507,15 +519,25 @@ public class OpenIdConnectProviderPortalInstanceLifecycleListenerTest {
 					"http://" + RandomTestUtil.randomString()
 				).build());
 
-			List<String> messages = logCapture.getMessages();
+			_managedServiceFactory.deleted(pid);
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
-				"Unable to update OAuth client entry", messages.get(0));
+				"Unable to update OAuth client entry", logEntry.getMessage());
 
-			Assert.assertEquals(messages.toString(), 1, messages.size());
+			logEntry = logEntries.get(1);
+
+			Throwable throwable = logEntry.getThrowable();
+
+			Assert.assertEquals(
+				NoSuchOAuthClientASLocalMetadataException.class,
+				throwable.getClass());
+
+			Assert.assertEquals(logEntries.toString(), 2, logEntries.size());
 		}
-
-		_managedServiceFactory.deleted(pid);
 	}
 
 	@Inject
