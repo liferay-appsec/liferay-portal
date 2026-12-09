@@ -549,10 +549,7 @@ public class LiferayOAuthDataProvider
 			refreshToken.setScopes(
 				convertScopeToPermissions(
 					refreshToken.getClient(),
-					_oAuth2ApplicationScopeAliasesLocalService.
-						getScopeAliasesList(
-							oAuth2Authorization.
-								getOAuth2ApplicationScopeAliasesId())));
+					_getScopeAliasesList(oAuth2Authorization)));
 			refreshToken.setSubject(
 				_populateUserSubject(
 					oAuth2Authorization.getCompanyId(),
@@ -1480,6 +1477,40 @@ public class LiferayOAuthDataProvider
 			httpServletRequest.getRemoteHost();
 	}
 
+	private List<String> _getScopeAliasesList(
+		OAuth2Authorization oAuth2Authorization) {
+
+		Collection<LiferayOAuth2Scope> liferayOAuth2Scopes =
+			TransformUtil.transform(
+				_oAuth2ScopeGrantLocalService.
+					getOAuth2AuthorizationOAuth2ScopeGrants(
+						oAuth2Authorization.getOAuth2AuthorizationId()),
+				oAuth2ScopeGrant -> _scopeLocator.getLiferayOAuth2Scope(
+					oAuth2ScopeGrant.getCompanyId(),
+					oAuth2ScopeGrant.getApplicationName(),
+					oAuth2ScopeGrant.getScope()));
+
+		return TransformUtil.transform(
+			_oAuth2ApplicationScopeAliasesLocalService.getScopeAliasesList(
+				oAuth2Authorization.getOAuth2ApplicationScopeAliasesId()),
+			scopeAlias -> {
+				Collection<LiferayOAuth2Scope> scopeAliasLiferayOAuth2Scopes =
+					_getLiferayOAuth2Scopes(
+						oAuth2Authorization.
+							getOAuth2ApplicationScopeAliasesId(),
+						Collections.singletonList(scopeAlias));
+
+				if (scopeAliasLiferayOAuth2Scopes.isEmpty() ||
+					!liferayOAuth2Scopes.containsAll(
+						scopeAliasLiferayOAuth2Scopes)) {
+
+					return null;
+				}
+
+				return scopeAlias;
+			});
+	}
+
 	private User _getUser(UserSubject userSubject) throws Exception {
 		Map<String, String> properties = userSubject.getProperties();
 
@@ -1607,9 +1638,7 @@ public class LiferayOAuthDataProvider
 				oAuth2Authorization.getUserName()));
 
 		List<OAuthPermission> oAuth2Permissions = convertScopeToPermissions(
-			client,
-			_oAuth2ApplicationScopeAliasesLocalService.getScopeAliasesList(
-				oAuth2Authorization.getOAuth2ApplicationScopeAliasesId()));
+			client, _getScopeAliasesList(oAuth2Authorization));
 
 		serverAccessToken.setScopes(oAuth2Permissions);
 
