@@ -14,6 +14,7 @@ import com.liferay.oauth2.provider.model.OAuth2Authorization;
 import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalService;
 import com.liferay.oauth2.provider.service.OAuth2AuthorizationLocalService;
 import com.liferay.oauth2.provider.util.OAuth2SecureRandomGenerator;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.instance.lifecycle.PortalInstanceLifecycleListener;
 import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.Property;
@@ -27,6 +28,8 @@ import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.Time;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
@@ -86,8 +89,27 @@ public class DynamicRegistrationPortalInstanceLifecycleListenerTest {
 		OAuth2Application oAuth2Application = _addOAuth2Application(
 			user, user.getScreenName(), GrantType.CLIENT_CREDENTIALS);
 
-		_portalInstanceLifecycleListener.portalInstanceRegistered(
-			_companyLocalService.getCompany(TestPropsValues.getCompanyId()));
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.oauth2.provider.service.impl." +
+					"OAuth2ApplicationLocalServiceImpl",
+				LoggerTestUtil.WARN)) {
+
+			_portalInstanceLifecycleListener.portalInstanceRegistered(
+				_companyLocalService.getCompany(
+					TestPropsValues.getCompanyId()));
+
+			Assert.assertEquals(
+				Arrays.asList(
+					StringBundler.concat(
+						"The client credentials grant was deleted from the ",
+						"dynamically registered OAuth 2 application with ",
+						"client ID ",
+						dynamicallyRegisteredOAuth2Application.getClientId()),
+					"The scopes were deleted from the OAuth 2 application " +
+						"with client ID " +
+							dynamicRegistratorOAuth2Application.getClientId()),
+				logCapture.getMessages());
+		}
 
 		Assert.assertNotNull(
 			_oAuth2AuthorizationLocalService.fetchOAuth2Authorization(
