@@ -16,6 +16,7 @@ import com.liferay.portal.security.sso.openid.connect.OpenIdConnect;
 import com.liferay.portal.security.sso.openid.connect.OpenIdConnectAuthenticationHandler;
 import com.liferay.portal.security.sso.openid.connect.constants.OpenIdConnectConstants;
 import com.liferay.portal.security.sso.openid.connect.constants.OpenIdConnectWebKeys;
+import com.liferay.portal.security.sso.openid.connect.internal.exception.MustVerifyEmailAddressException;
 import com.liferay.portal.security.sso.openid.connect.internal.exception.StrangersNotAllowedException;
 import com.liferay.portal.security.sso.openid.connect.internal.session.manager.OfflineOpenIdConnectSessionManager;
 import com.liferay.portal.servlet.filters.autologin.AutoLoginFilter;
@@ -87,6 +88,19 @@ public class OpenIdConnectAutoLoginFilter extends AutoLoginFilter {
 				httpServletRequest, httpServletResponse,
 				userId -> _autoLoginUser(
 					httpServletRequest, httpServletResponse, userId));
+		}
+		catch (MustVerifyEmailAddressException
+					mustVerifyEmailAddressException) {
+
+			if (_log.isWarnEnabled()) {
+				_log.warn(mustVerifyEmailAddressException);
+			}
+
+			actionURL = HttpComponentsUtil.addParameter(
+				actionURL, "error",
+				MustVerifyEmailAddressException.class.getSimpleName());
+
+			httpServletResponse.sendRedirect(actionURL);
 		}
 		catch (IllegalArgumentException | StrangersNotAllowedException |
 			   UserEmailAddressException.MustNotUseCompanyMx exception) {
