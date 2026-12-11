@@ -47,6 +47,7 @@ import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.security.audit.event.generators.util.AuditMessageBuilder;
 
@@ -67,6 +68,7 @@ import java.security.MessageDigest;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +99,16 @@ public class TimeBasedOTPBrowserSetupMFAChecker
 			HttpServletRequest httpServletRequest,
 			HttpServletResponse httpServletResponse, long userId)
 		throws IOException, ServletException {
+
+		if (_isMaximumAllowedAttemptsReached(
+				_mfaTimeBasedOTPEntryLocalService.
+					fetchMFATimeBasedOTPEntryByUserId(userId))) {
+
+			httpServletRequest.setAttribute(
+				MFATimeBasedOTPWebKeys.
+					MFA_TIME_BASED_OTP_FAILED_ATTEMPTS_RETRY_TIMEOUT,
+				_mfaTimeBasedOTPConfiguration.retryTimeout());
+		}
 
 		RequestDispatcher requestDispatcher =
 			_servletContext.getRequestDispatcher(
@@ -328,6 +340,16 @@ public class TimeBasedOTPBrowserSetupMFAChecker
 			return false;
 		}
 
+		if (_isMaximumAllowedAttemptsReached(mfaTimeBasedOTPEntry)) {
+			_mfaTimeBasedOTPAuditMessageBuilder.routeAuditMessage(
+				_mfaTimeBasedOTPAuditMessageBuilder.
+					buildVerificationFailureAuditMessage(
+						user, _getClassName(),
+						"Reached maximum allowed attempts"));
+
+			return false;
+		}
+
 		HttpServletRequest originalHttpServletRequest =
 			_portal.getOriginalServletRequest(httpServletRequest);
 
@@ -432,6 +454,43 @@ public class TimeBasedOTPBrowserSetupMFAChecker
 		Class<?> clazz = getClass();
 
 		return clazz.getName();
+	}
+
+	private boolean _isMaximumAllowedAttemptsReached(
+		MFATimeBasedOTPEntry mfaTimeBasedOTPEntry) {
+
+		if (mfaTimeBasedOTPEntry == null) {
+			return false;
+		}
+
+		Date lastFailDate = mfaTimeBasedOTPEntry.getLastFailDate();
+
+		if ((lastFailDate == null) ||
+			(_mfaTimeBasedOTPConfiguration.failedAttemptsAllowed() < 0) ||
+			(_mfaTimeBasedOTPConfiguration.failedAttemptsAllowed() >
+				mfaTimeBasedOTPEntry.getFailedAttempts()) ||
+			(_mfaTimeBasedOTPConfiguration.retryTimeout() < 0)) {
+
+			return false;
+		}
+
+		long time =
+			(_mfaTimeBasedOTPConfiguration.retryTimeout() * Time.SECOND) +
+				lastFailDate.getTime();
+
+		if (time > System.currentTimeMillis()) {
+			return true;
+		}
+
+		try {
+			_mfaTimeBasedOTPEntryLocalService.resetFailedAttempts(
+				mfaTimeBasedOTPEntry.getUserId());
+		}
+		catch (PortalException portalException) {
+			_log.error(portalException);
+		}
+
+		return false;
 	}
 
 	private boolean _isVerified(HttpSession httpSession, long userId) {
