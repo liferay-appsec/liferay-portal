@@ -28,6 +28,9 @@ import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.security.auth.session.AuthenticatedSessionManagerUtil;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
@@ -36,6 +39,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpSession;
+
+import java.util.Collections;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -220,7 +225,19 @@ public class MFALoginFilterTest {
 			mockHttpServletRequest.setQueryString(
 				"password=" + RandomTestUtil.randomString());
 
-			_testDoFilterDoesNotRedirectToVerify(mockHttpServletRequest);
+			try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+					AuthenticatedSessionManagerUtil.class.getName(),
+					LoggerTestUtil.WARN)) {
+
+				_testDoFilterDoesNotRedirectToVerify(mockHttpServletRequest);
+
+				Assert.assertEquals(
+					Collections.singletonList(
+						"Ignoring login attempt because the password " +
+							"parameter was found for the request with the " +
+								"referer header: null"),
+					logCapture.getMessages());
+			}
 		}
 	}
 
