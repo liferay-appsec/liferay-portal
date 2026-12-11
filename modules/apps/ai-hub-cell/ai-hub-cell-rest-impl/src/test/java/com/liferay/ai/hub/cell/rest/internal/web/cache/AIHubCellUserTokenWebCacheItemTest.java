@@ -19,6 +19,8 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -64,22 +66,28 @@ public class AIHubCellUserTokenWebCacheItemTest {
 			_createAccessToken(System.currentTimeMillis() + Time.HOUR)
 		);
 
+		List<String> audiences = Collections.singletonList(
+			RandomTestUtil.randomString());
 		LocalOAuthClient localOAuthClient = Mockito.mock(
 			LocalOAuthClient.class);
 		long userId = RandomTestUtil.randomLong();
 
 		AIHubCellUserTokenWebCacheItem.get(
-			localOAuthClient, _createOAuth2Application(1), userId);
+			audiences, localOAuthClient, _createOAuth2Application(1), userId);
 		AIHubCellUserTokenWebCacheItem.get(
-			localOAuthClient, _createOAuth2Application(1), userId);
+			audiences, localOAuthClient, _createOAuth2Application(1), userId);
 		AIHubCellUserTokenWebCacheItem.get(
-			localOAuthClient, _createOAuth2Application(2), userId);
+			audiences, localOAuthClient, _createOAuth2Application(2), userId);
+		AIHubCellUserTokenWebCacheItem.get(
+			Arrays.asList(audiences.get(0), RandomTestUtil.randomString()),
+			localOAuthClient, _createOAuth2Application(1), userId);
 
 		List<String> keys = argumentCaptor.getAllValues();
 
 		Assert.assertEquals(keys.get(0), keys.get(1));
 		Assert.assertNotEquals(keys.get(0), keys.get(2));
-		Assert.assertEquals(keys.toString(), 3, keys.size());
+		Assert.assertNotEquals(keys.get(0), keys.get(3));
+		Assert.assertEquals(keys.toString(), 4, keys.size());
 	}
 
 	private String _createAccessToken(long expirationTime) throws Exception {

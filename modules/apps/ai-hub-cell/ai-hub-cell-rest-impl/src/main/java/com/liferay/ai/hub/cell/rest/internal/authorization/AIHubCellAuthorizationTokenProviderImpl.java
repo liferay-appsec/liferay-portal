@@ -13,15 +13,30 @@ import com.liferay.oauth.client.LocalOAuthClient;
 import com.liferay.oauth2.provider.model.OAuth2Application;
 import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalService;
 import com.liferay.oauth2.provider.service.OAuth2ApplicationScopeAliasesLocalService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.VirtualHost;
 import com.liferay.portal.kernel.service.CompanyLocalService;
+import com.liferay.portal.kernel.service.VirtualHostLocalService;
+import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
+import com.liferay.portal.kernel.util.Portal;
+import com.liferay.portal.kernel.util.PropsKeys;
+import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Validator;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -36,6 +51,14 @@ public class AIHubCellAuthorizationTokenProviderImpl
 	@Override
 	public JSONObject getAuthorizationTokenJSONObject(
 			long companyId, long userId)
+		throws PortalException {
+
+		return getAuthorizationTokenJSONObject(companyId, null, userId);
+	}
+
+	@Override
+	public JSONObject getAuthorizationTokenJSONObject(
+			long companyId, String mcpServerURL, long userId)
 		throws PortalException {
 
 		AIHubCellConfiguration aiHubCellConfiguration =
@@ -55,6 +78,7 @@ public class AIHubCellAuthorizationTokenProviderImpl
 						"AI-HUB-CELL", companyId);
 
 			String userToken = AIHubCellUserTokenWebCacheItem.get(
+				_getAudiences(company, mcpServerURL, oAuth2Application),
 				_localOAuthClient, oAuth2Application, userId);
 
 			if (userToken == null) {
@@ -100,9 +124,69 @@ public class AIHubCellAuthorizationTokenProviderImpl
 							"AI-HUB-CELL", companyId);
 
 				return AIHubCellUserTokenWebCacheItem.get(
+					_getAudiences(company, mcpServerURL, oAuth2Application),
 					_localOAuthClient, oAuth2Application, userId);
 			}
 		);
+	}
+
+	private List<String> _getAudiences(
+			Company company, String mcpServerURL,
+			OAuth2Application oAuth2Application)
+		throws PortalException {
+
+		if (!FeatureFlagManagerUtil.isEnabled(
+				company.getCompanyId(), "LPD-63311")) {
+
+			return Collections.singletonList(
+				oAuth2Application.getHomePageURL());
+		}
+
+		Set<String> audiences = new LinkedHashSet<>();
+
+		audiences.add(oAuth2Application.getHomePageURL());
+		audiences.add(_getMCPServerURL(company.getVirtualHostname(), true));
+
+		if (!StringUtil.equalsIgnoreCase(
+				Http.HTTPS, PropsUtil.get(PropsKeys.WEB_SERVER_PROTOCOL))) {
+
+			audiences.add(
+				_getMCPServerURL(company.getVirtualHostname(), false));
+		}
+
+		if (Validator.isNull(mcpServerURL)) {
+			return new ArrayList<>(audiences);
+		}
+
+		String hostname = HttpComponentsUtil.getDomain(mcpServerURL);
+
+		VirtualHost virtualHost = _virtualHostLocalService.fetchVirtualHost(
+			hostname);
+
+		if ((virtualHost == null) ||
+			(virtualHost.getCompanyId() != company.getCompanyId())) {
+
+			return new ArrayList<>(audiences);
+		}
+
+		if (mcpServerURL.equals(
+				_getMCPServerURL(
+					virtualHost.getHostname(),
+					StringUtil.equalsIgnoreCase(
+						Http.HTTPS,
+						HttpComponentsUtil.getProtocol(mcpServerURL))))) {
+
+			audiences.add(mcpServerURL);
+		}
+
+		return new ArrayList<>(audiences);
+	}
+
+	private String _getMCPServerURL(String hostname, boolean secure) {
+		return StringBundler.concat(
+			_portal.getPortalURL(
+				hostname, _portal.getPortalServerPort(secure), secure),
+			_portal.getPathContext(), Portal.PATH_MODULE, "/mcp");
 	}
 
 	@Reference
@@ -120,5 +204,11 @@ public class AIHubCellAuthorizationTokenProviderImpl
 	@Reference
 	private OAuth2ApplicationScopeAliasesLocalService
 		_oAuth2ApplicationScopeAliasesLocalService;
+
+	@Reference
+	private Portal _portal;
+
+	@Reference
+	private VirtualHostLocalService _virtualHostLocalService;
 
 }

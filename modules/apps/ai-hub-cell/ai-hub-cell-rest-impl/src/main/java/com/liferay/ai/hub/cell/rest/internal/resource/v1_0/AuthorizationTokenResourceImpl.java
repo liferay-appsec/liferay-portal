@@ -8,8 +8,10 @@ package com.liferay.ai.hub.cell.rest.internal.resource.v1_0;
 import com.liferay.ai.hub.cell.authorization.AIHubCellAuthorizationTokenProvider;
 import com.liferay.ai.hub.cell.rest.dto.v1_0.AuthorizationToken;
 import com.liferay.ai.hub.cell.rest.resource.v1_0.AuthorizationTokenResource;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.util.Portal;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -35,7 +37,11 @@ public class AuthorizationTokenResourceImpl
 		JSONObject jsonObject =
 			_aiHubCellAuthorizationTokenProvider.
 				getAuthorizationTokenJSONObject(
-					contextCompany.getCompanyId(), contextUser.getUserId());
+					contextCompany.getCompanyId(),
+					StringBundler.concat(
+						_portal.getPortalURL(contextHttpServletRequest),
+						_portal.getPathContext(), Portal.PATH_MODULE, "/mcp"),
+					contextUser.getUserId());
 
 		return new AuthorizationToken() {
 			{
@@ -50,5 +56,8 @@ public class AuthorizationTokenResourceImpl
 	@Reference
 	private AIHubCellAuthorizationTokenProvider
 		_aiHubCellAuthorizationTokenProvider;
+
+	@Reference
+	private Portal _portal;
 
 }

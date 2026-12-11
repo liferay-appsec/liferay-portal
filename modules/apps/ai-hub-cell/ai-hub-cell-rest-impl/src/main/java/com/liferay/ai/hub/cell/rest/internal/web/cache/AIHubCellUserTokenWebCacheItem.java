@@ -16,7 +16,10 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
+
+import java.util.List;
 
 /**
  * @author Rafael Praxedes
@@ -24,20 +27,21 @@ import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
 public class AIHubCellUserTokenWebCacheItem extends BaseWebCacheItem {
 
 	public static String get(
-		LocalOAuthClient localOAuthClient, OAuth2Application oAuth2Application,
-		long userId) {
+		List<String> audiences, LocalOAuthClient localOAuthClient,
+		OAuth2Application oAuth2Application, long userId) {
 
 		String key = StringBundler.concat(
 			AIHubCellUserTokenWebCacheItem.class.getName(), StringPool.POUND,
 			oAuth2Application.getCompanyId(), StringPool.POUND,
 			oAuth2Application.getOAuth2ApplicationId(), StringPool.POUND,
 			oAuth2Application.getOAuth2ApplicationScopeAliasesId(),
-			StringPool.POUND, userId);
+			StringPool.POUND, userId, StringPool.POUND,
+			StringUtil.merge(audiences, StringPool.COMMA));
 
 		String accessToken = (String)WebCachePoolUtil.get(
 			key,
 			new AIHubCellUserTokenWebCacheItem(
-				localOAuthClient, oAuth2Application, userId));
+				audiences, localOAuthClient, oAuth2Application, userId));
 
 		if (!isExpired(accessToken)) {
 			return accessToken;
@@ -48,13 +52,14 @@ public class AIHubCellUserTokenWebCacheItem extends BaseWebCacheItem {
 		return (String)WebCachePoolUtil.get(
 			key,
 			new AIHubCellUserTokenWebCacheItem(
-				localOAuthClient, oAuth2Application, userId));
+				audiences, localOAuthClient, oAuth2Application, userId));
 	}
 
 	public AIHubCellUserTokenWebCacheItem(
-		LocalOAuthClient localOAuthClient, OAuth2Application oAuth2Application,
-		long userId) {
+		List<String> audiences, LocalOAuthClient localOAuthClient,
+		OAuth2Application oAuth2Application, long userId) {
 
+		_audiences = audiences;
 		_localOAuthClient = localOAuthClient;
 		_oAuth2Application = oAuth2Application;
 		_userId = userId;
@@ -66,7 +71,7 @@ public class AIHubCellUserTokenWebCacheItem extends BaseWebCacheItem {
 			String responseJSON = TransactionInvokerUtil.invoke(
 				_transactionConfig,
 				() -> _localOAuthClient.requestTokens(
-					_oAuth2Application, _userId));
+					_audiences, _oAuth2Application, _userId));
 
 			JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
 				responseJSON);
@@ -98,6 +103,7 @@ public class AIHubCellUserTokenWebCacheItem extends BaseWebCacheItem {
 		TransactionConfig.Factory.create(
 			Propagation.REQUIRES_NEW, new Class<?>[] {Exception.class});
 
+	private final List<String> _audiences;
 	private final LocalOAuthClient _localOAuthClient;
 	private final OAuth2Application _oAuth2Application;
 	private long _refreshTime;
