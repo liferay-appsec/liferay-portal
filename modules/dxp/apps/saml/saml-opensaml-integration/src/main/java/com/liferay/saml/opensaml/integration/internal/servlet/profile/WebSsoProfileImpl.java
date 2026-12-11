@@ -1887,6 +1887,11 @@ public class WebSsoProfileImpl extends BaseProfile implements WebSsoProfile {
 		serviceContext.setUserId(user.getUserId());
 
 		SamlSpSession samlSpSession = getSamlSpSession(httpServletRequest);
+
+		if (samlSpSession != null) {
+			samlSpSessionLocalService.deleteSamlSpSession(samlSpSession);
+		}
+
 		HttpSession httpSession = httpServletRequest.getSession();
 
 		SubjectAssertionContext subjectAssertionContext =
@@ -1900,34 +1905,20 @@ public class WebSsoProfileImpl extends BaseProfile implements WebSsoProfile {
 
 		String sessionIndex = authnStatement.getSessionIndex();
 
-		if (samlSpSession != null) {
-			samlSpSessionLocalService.updateSamlSpSession(
-				samlSpSession.getSamlSpSessionId(),
-				OpenSamlUtil.marshall(assertion), httpSession.getId(),
-				nameID.getFormat(), nameID.getNameQualifier(),
-				nameID.getSPNameQualifier(), nameID.getValue(),
-				issuer.getValue(), samlSpSession.getSamlSpSessionKey(),
-				sessionIndex, serviceContext);
-		}
-		else {
-			String samlSpSessionKey = generateIdentifier(30);
+		String samlSpSessionKey = generateIdentifier(30);
 
-			samlSpSession = samlSpSessionLocalService.addSamlSpSession(
-				OpenSamlUtil.marshall(assertion), httpSession.getId(),
-				nameID.getFormat(), nameID.getNameQualifier(),
-				nameID.getSPNameQualifier(), nameID.getValue(),
-				issuer.getValue(), samlSpSessionKey, sessionIndex,
-				serviceContext);
-		}
+		samlSpSessionLocalService.addSamlSpSession(
+			OpenSamlUtil.marshall(assertion), httpSession.getId(),
+			nameID.getFormat(), nameID.getNameQualifier(),
+			nameID.getSPNameQualifier(), nameID.getValue(), issuer.getValue(),
+			samlSpSessionKey, sessionIndex, serviceContext);
 
 		httpSession.setAttribute(
-			SamlWebKeys.SAML_SP_SESSION_KEY,
-			samlSpSession.getSamlSpSessionKey());
+			SamlWebKeys.SAML_SP_SESSION_KEY, samlSpSessionKey);
 
 		addNonpersistentCookie(
 			httpServletRequest, httpServletResponse,
-			SamlWebKeys.SAML_SP_SESSION_KEY,
-			samlSpSession.getSamlSpSessionKey());
+			SamlWebKeys.SAML_SP_SESSION_KEY, samlSpSessionKey);
 
 		httpServletResponse.sendRedirect(
 			_getAuthRedirectURL(httpServletRequest, redirect));
