@@ -5,9 +5,11 @@
 
 package com.liferay.object.field.util;
 
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.encryptor.Encryptor;
 import com.liferay.portal.kernel.encryptor.EncryptorException;
+import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.Base64;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -40,6 +42,71 @@ public class EncryptedObjectFieldUtilTest {
 
 	@Test
 	public void testDecrypt() throws Exception {
+		_testDecrypt();
+		_testDecryptWithBlowfishKey();
+		_testDecryptWithLegacyAESKey();
+		_testDecryptWithLegacyBlowfishKey();
+	}
+
+	@Test
+	public void testEncrypt() throws Exception {
+		String ciphertext = RandomTestUtil.randomString();
+		String value = RandomTestUtil.randomString();
+
+		Mockito.doReturn(
+			ciphertext
+		).when(
+			_encryptor
+		).encryptAuthenticated(
+			_key, value
+		);
+
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "AES");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY",
+					Base64.encode(_key.getEncoded()))) {
+
+			Assert.assertEquals(
+				"${aesGcm:v1:" + ciphertext + StringPool.CLOSE_CURLY_BRACE,
+				EncryptedObjectFieldUtil.encrypt(_encryptor, value));
+		}
+
+		Key blowfishKey = new SecretKeySpec(new byte[16], "Blowfish");
+
+		Mockito.doReturn(
+			ciphertext
+		).when(
+			_encryptor
+		).encrypt(
+			blowfishKey, value
+		);
+
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "Blowfish");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY",
+					Base64.encode(blowfishKey.getEncoded()))) {
+
+			Assert.assertEquals(
+				ciphertext,
+				EncryptedObjectFieldUtil.encrypt(_encryptor, value));
+		}
+	}
+
+	private String _encryptECB(byte[] bytes, Key key) throws Exception {
+		Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
+
+		cipher.init(Cipher.ENCRYPT_MODE, key);
+
+		return Base64.encode(cipher.doFinal(bytes));
+	}
+
+	private void _testDecrypt() throws Exception {
 		Mockito.doThrow(
 			new EncryptorException()
 		).when(
@@ -59,40 +126,50 @@ public class EncryptedObjectFieldUtilTest {
 			_key, ciphertext
 		);
 
-		Assert.assertEquals(
-			value,
-			EncryptedObjectFieldUtil.decrypt(
-				_encryptor, _key,
-				_encryptECB(value.getBytes(StandardCharsets.UTF_8))));
-		Assert.assertEquals(
-			value,
-			EncryptedObjectFieldUtil.decrypt(_encryptor, _key, ciphertext));
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "AES");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY",
+					Base64.encode(_key.getEncoded()))) {
 
-		String markedCiphertext =
-			"${aesGcm:v1:" + ciphertext + StringPool.CLOSE_CURLY_BRACE;
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					"${aesGcm:v1:" + ciphertext + StringPool.CLOSE_CURLY_BRACE,
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					_encryptECB(value.getBytes(StandardCharsets.UTF_8), _key),
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(ciphertext, _encryptor));
 
-		Assert.assertEquals(
-			value,
-			EncryptedObjectFieldUtil.decrypt(
-				_encryptor, _key, markedCiphertext));
+			Assert.assertThrows(
+				EncryptorException.class,
+				() -> EncryptedObjectFieldUtil.decrypt(
+					"${aesGcm:v1:" + RandomTestUtil.randomString() +
+						StringPool.CLOSE_CURLY_BRACE,
+					_encryptor));
+			Assert.assertThrows(
+				EncryptorException.class,
+				() -> EncryptedObjectFieldUtil.decrypt(
+					RandomTestUtil.randomString(), _encryptor));
+			Assert.assertThrows(
+				EncryptorException.class,
+				() -> EncryptedObjectFieldUtil.decrypt(
+					_encryptECB(new byte[] {(byte)0xC3, (byte)0x28}, _key),
+					_encryptor));
+		}
+	}
 
-		Assert.assertThrows(
-			EncryptorException.class,
-			() -> EncryptedObjectFieldUtil.decrypt(
-				_encryptor, _key, RandomTestUtil.randomString()));
-		Assert.assertThrows(
-			EncryptorException.class,
-			() -> EncryptedObjectFieldUtil.decrypt(
-				_encryptor, _key,
-				"${aesGcm:v1:" + RandomTestUtil.randomString() +
-					StringPool.CLOSE_CURLY_BRACE));
-		Assert.assertThrows(
-			EncryptorException.class,
-			() -> EncryptedObjectFieldUtil.decrypt(
-				_encryptor, _key,
-				_encryptECB(new byte[] {(byte)0xC3, (byte)0x28})));
-
+	private void _testDecryptWithBlowfishKey() throws Exception {
 		Key blowfishKey = new SecretKeySpec(new byte[16], "Blowfish");
+		String ciphertext = RandomTestUtil.randomString();
+		String value = RandomTestUtil.randomString();
 
 		Mockito.doReturn(
 			value
@@ -102,64 +179,170 @@ public class EncryptedObjectFieldUtilTest {
 			blowfishKey, ciphertext
 		);
 
-		Assert.assertEquals(
-			value,
-			EncryptedObjectFieldUtil.decrypt(
-				_encryptor, blowfishKey, ciphertext));
-		Assert.assertEquals(
-			value,
-			EncryptedObjectFieldUtil.decrypt(
-				_encryptor, blowfishKey, markedCiphertext));
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "Blowfish");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY",
+					Base64.encode(blowfishKey.getEncoded()))) {
+
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					"${aesGcm:v1:" + ciphertext + StringPool.CLOSE_CURLY_BRACE,
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(ciphertext, _encryptor));
+		}
 	}
 
-	@Test
-	public void testEncrypt() throws Exception {
+	private void _testDecryptWithLegacyAESKey() throws Exception {
+		Mockito.doThrow(
+			new EncryptorException()
+		).when(
+			_encryptor
+		).decryptAuthenticated(
+			Mockito.any(Key.class), Mockito.anyString()
+		);
+
+		String legacyCiphertext = RandomTestUtil.randomString();
+		Key legacyKey = new SecretKeySpec(
+			Arrays.copyOf(RandomTestUtil.randomBytes(), 16), "AES");
+		String value = RandomTestUtil.randomString();
+
+		Mockito.doReturn(
+			value
+		).when(
+			_encryptor
+		).decryptAuthenticated(
+			legacyKey, legacyCiphertext
+		);
+
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "AES");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM_LEGACY", StringPool.BLANK);
+			SafeCloseable safeCloseable3 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY", Base64.encode(_key.getEncoded()));
+			SafeCloseable safeCloseable4 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY_LEGACY",
+					Base64.encode(legacyKey.getEncoded()))) {
+
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					"${aesGcm:v1:" + legacyCiphertext +
+						StringPool.CLOSE_CURLY_BRACE,
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					_encryptECB(value.getBytes(StandardCharsets.UTF_8), _key),
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					_encryptECB(
+						value.getBytes(StandardCharsets.UTF_8), legacyKey),
+					_encryptor));
+		}
+	}
+
+	private void _testDecryptWithLegacyBlowfishKey() throws Exception {
+		Mockito.doThrow(
+			new EncryptorException()
+		).when(
+			_encryptor
+		).decryptAuthenticated(
+			Mockito.eq(_key), Mockito.anyString()
+		);
+
 		String ciphertext = RandomTestUtil.randomString();
 		String value = RandomTestUtil.randomString();
 
 		Mockito.doReturn(
-			ciphertext
+			value
 		).when(
 			_encryptor
-		).encryptAuthenticated(
-			_key, value
+		).decryptAuthenticated(
+			_key, ciphertext
 		);
-
-		Assert.assertEquals(
-			"${aesGcm:v1:" + ciphertext + StringPool.CLOSE_CURLY_BRACE,
-			EncryptedObjectFieldUtil.encrypt(_encryptor, _key, value));
 
 		Key blowfishKey = new SecretKeySpec(new byte[16], "Blowfish");
 
 		Mockito.doReturn(
-			ciphertext
+			new byte[] {(byte)0xC3, (byte)0x28}
 		).when(
 			_encryptor
-		).encrypt(
-			blowfishKey, value
+		).decryptUnencodedAsBytes(
+			Mockito.eq(blowfishKey), Mockito.any(byte[].class)
 		);
 
-		Assert.assertEquals(
-			ciphertext,
-			EncryptedObjectFieldUtil.encrypt(_encryptor, blowfishKey, value));
-	}
+		String blowfishCiphertext = Base64.encode(RandomTestUtil.randomBytes());
 
-	@Test
-	public void testIsAESKey() {
-		Assert.assertTrue(
-			EncryptedObjectFieldUtil.isAESKey(
-				new SecretKeySpec(new byte[16], "AES")));
-		Assert.assertFalse(
-			EncryptedObjectFieldUtil.isAESKey(
-				new SecretKeySpec(new byte[16], "Blowfish")));
-	}
+		Mockito.doReturn(
+			value.getBytes(StandardCharsets.UTF_8)
+		).when(
+			_encryptor
+		).decryptUnencodedAsBytes(
+			blowfishKey, Base64.decode(blowfishCiphertext)
+		);
 
-	private String _encryptECB(byte[] bytes) throws Exception {
-		Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
+		try (SafeCloseable safeCloseable1 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM", "AES");
+			SafeCloseable safeCloseable2 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_ALGORITHM_LEGACY", "Blowfish");
+			SafeCloseable safeCloseable3 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY", Base64.encode(_key.getEncoded()));
+			SafeCloseable safeCloseable4 =
+				PropsValuesTestUtil.swapWithSafeCloseable(
+					"OBJECT_ENCRYPTION_KEY_LEGACY",
+					Base64.encode(blowfishKey.getEncoded()))) {
 
-		cipher.init(Cipher.ENCRYPT_MODE, _key);
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					blowfishCiphertext, _encryptor));
 
-		return Base64.encode(cipher.doFinal(bytes));
+			Assert.assertThrows(
+				EncryptorException.class,
+				() -> EncryptedObjectFieldUtil.decrypt(
+					"${aesGcm:v1:" + blowfishCiphertext +
+						StringPool.CLOSE_CURLY_BRACE,
+					_encryptor));
+			Assert.assertThrows(
+				EncryptorException.class,
+				() -> EncryptedObjectFieldUtil.decrypt(
+					Base64.encode(RandomTestUtil.randomBytes()), _encryptor));
+
+			String randomString = RandomTestUtil.randomString();
+
+			Mockito.doReturn(
+				randomString.getBytes(StandardCharsets.UTF_8)
+			).when(
+				_encryptor
+			).decryptUnencodedAsBytes(
+				Mockito.eq(blowfishKey), Mockito.any(byte[].class)
+			);
+
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(
+					_encryptECB(value.getBytes(StandardCharsets.UTF_8), _key),
+					_encryptor));
+			Assert.assertEquals(
+				value,
+				EncryptedObjectFieldUtil.decrypt(ciphertext, _encryptor));
+		}
 	}
 
 	private final Encryptor _encryptor = Mockito.mock(Encryptor.class);

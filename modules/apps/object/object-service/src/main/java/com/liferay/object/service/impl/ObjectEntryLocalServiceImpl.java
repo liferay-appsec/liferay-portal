@@ -250,7 +250,6 @@ import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionCallbackUtil;
 import com.liferay.portal.kernel.transaction.Transactional;
 import com.liferay.portal.kernel.util.ArrayUtil;
-import com.liferay.portal.kernel.util.Base64;
 import com.liferay.portal.kernel.util.BigDecimalUtil;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.ContentTypes;
@@ -303,8 +302,6 @@ import java.io.StringReader;
 
 import java.math.BigDecimal;
 
-import java.security.Key;
-
 import java.sql.Blob;
 import java.sql.Clob;
 import java.sql.Connection;
@@ -334,8 +331,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-import javax.crypto.spec.SecretKeySpec;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.service.component.annotations.Activate;
@@ -5398,12 +5393,6 @@ public class ObjectEntryLocalServiceImpl
 			(Long)values.get(objectDefinition.getPKObjectFieldName()), values);
 	}
 
-	private Key _getKey() throws PortalException {
-		return new SecretKeySpec(
-			Base64.decode(PropsValues.OBJECT_ENCRYPTION_KEY),
-			PropsValues.OBJECT_ENCRYPTION_ALGORITHM);
-	}
-
 	private Predicate _getLeftJoinRootObjectDefinitionTablePredicate(
 		DynamicObjectDefinitionTable dynamicObjectDefinitionTable) {
 
@@ -6869,10 +6858,12 @@ public class ObjectEntryLocalServiceImpl
 			if ((object != null) && valueColumn._encrypted) {
 				try {
 					object = EncryptedObjectFieldUtil.decrypt(
-						_encryptor, _getKey(), (String)object);
+						(String)object, _encryptor);
 				}
 				catch (EncryptorException encryptorException) {
-					if (!EncryptedObjectFieldUtil.isAESKey(_getKey())) {
+					if (!StringUtil.equalsIgnoreCase(
+							PropsValues.OBJECT_ENCRYPTION_ALGORITHM, "AES")) {
+
 						throw new PortalException(encryptorException);
 					}
 
@@ -8046,8 +8037,7 @@ public class ObjectEntryLocalServiceImpl
 			_setColumn(
 				columnNames, index, insertedValues, preparedStatement,
 				column.getSQLType(),
-				EncryptedObjectFieldUtil.encrypt(
-					_encryptor, _getKey(), valueString));
+				EncryptedObjectFieldUtil.encrypt(_encryptor, valueString));
 
 			_putInsertedValue(
 				insertedValues, columnNames.get(index - 1), valueString);
