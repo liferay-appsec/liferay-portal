@@ -276,7 +276,7 @@ public class DynamicRegistrationServiceContainerRequestFilter
 				 clientId, oAuth2Application.getClientId())) ||
 			(!dynamicRegistrator &&
 			 (Validator.isNull(clientId) ||
-			  !StringUtil.startsWith(accessTokenContent, "reg-")))) {
+			  !accessTokenContent.startsWith("reg-")))) {
 
 			throw ExceptionUtils.toNotAuthorizedException(null, null);
 		}
