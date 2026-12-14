@@ -703,6 +703,40 @@ public class FIPSModeValidatorTest {
 	}
 
 	@Test
+	public void testValidateObjectEncryptionAlgorithm() {
+		String key = RandomTestUtil.randomString();
+
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, null);
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, StringPool.BLANK);
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, "AES");
+		ReflectionTestUtil.invoke(
+			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, "aes");
+
+		_assertSecurityException(
+			StringBundler.concat(
+				"FIPS mode requires the property \"", key,
+				"\" to be AES and encrypted object field values to be ",
+				"re-encrypted with AES before FIPS mode is enabled"),
+			"_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key,
+			"AES/ECB/PKCS5Padding");
+		_assertSecurityException(
+			StringBundler.concat(
+				"FIPS mode requires the property \"", key,
+				"\" to be AES and encrypted object field values to be ",
+				"re-encrypted with AES before FIPS mode is enabled"),
+			"_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, "Blowfish");
+	}
+
+	@Test
 	public void testValidatePassword() {
 		String password = RandomTestUtil.randomString(13);
 
@@ -882,6 +916,23 @@ public class FIPSModeValidatorTest {
 							"FIPS mode requires the property \"" +
 								PropsKeys.DEFAULT_ADMIN_PASSWORD +
 									"\" to be at least 14 bytes")),
+					_getPortalPropertiesValidationErrorMessages());
+			}
+
+			try (SafeCloseable safeCloseable7 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"OBJECT_ENCRYPTION_ALGORITHM", "Blowfish")) {
+
+				Assert.assertEquals(
+					Arrays.asList(
+						_getValidationErrorMessage(
+							"Encryption Algorithms",
+							StringBundler.concat(
+								"FIPS mode requires the property \"",
+								PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
+								"\" to be AES and encrypted object field ",
+								"values to be re-encrypted with AES before ",
+								"FIPS mode is enabled"))),
 					_getPortalPropertiesValidationErrorMessages());
 			}
 
