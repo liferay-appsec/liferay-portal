@@ -6,6 +6,8 @@
 package com.liferay.oauth2.provider.rest.internal.endpoint.dynamic.registration;
 
 import com.liferay.oauth2.provider.rest.internal.endpoint.liferay.LiferayOAuthDataProvider;
+import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalService;
+import com.liferay.oauth2.provider.service.OAuth2AuthorizationLocalService;
 import com.liferay.petra.concurrent.DCLSingleton;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
@@ -70,6 +72,12 @@ public class LiferayDynamicRegistrationServiceRegistrator {
 								liferayDynamicRegistrationService.
 									setConfigurationProvider(
 										_configurationProvider);
+								liferayDynamicRegistrationService.
+									setOAuth2ApplicationLocalService(
+										_oAuth2ApplicationLocalService);
+								liferayDynamicRegistrationService.
+									setOAuth2AuthorizationLocalService(
+										_oAuth2AuthorizationLocalService);
 								liferayDynamicRegistrationService.setPortal(
 									_portal);
 								liferayDynamicRegistrationService.
@@ -114,6 +122,12 @@ public class LiferayDynamicRegistrationServiceRegistrator {
 
 	@Reference
 	private LiferayOAuthDataProvider _liferayOAuthDataProvider;
+
+	@Reference
+	private OAuth2ApplicationLocalService _oAuth2ApplicationLocalService;
+
+	@Reference
+	private OAuth2AuthorizationLocalService _oAuth2AuthorizationLocalService;
 
 	@Reference
 	private Portal _portal;

@@ -6,6 +6,7 @@
 package com.liferay.oauth2.provider.rest.internal.endpoint.dynamic.registration;
 
 import com.liferay.oauth2.provider.model.OAuth2Application;
+import com.liferay.oauth2.provider.model.OAuth2Authorization;
 import com.liferay.oauth2.provider.rest.internal.configuration.OAuth2DynamicRegistrationConfiguration;
 import com.liferay.oauth2.provider.rest.internal.constants.OAuth2ProviderRESTWebKeys;
 import com.liferay.oauth2.provider.rest.internal.endpoint.constants.OAuth2ProviderRESTEndpointConstants;
@@ -13,6 +14,8 @@ import com.liferay.oauth2.provider.rest.internal.endpoint.dynamic.registration.m
 import com.liferay.oauth2.provider.rest.internal.endpoint.dynamic.registration.model.LiferayClientRegistrationResponse;
 import com.liferay.oauth2.provider.rest.internal.endpoint.util.DynamicRegistrationUtil;
 import com.liferay.oauth2.provider.rest.internal.endpoint.util.OAuth2ErrorUtil;
+import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalService;
+import com.liferay.oauth2.provider.service.OAuth2AuthorizationLocalService;
 import com.liferay.oauth2.provider.util.OAuth2SecureRandomGenerator;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
@@ -66,6 +69,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.cxf.jaxrs.ext.MessageContext;
+import org.apache.cxf.jaxrs.utils.ExceptionUtils;
 import org.apache.cxf.jaxrs.utils.JAXRSUtils;
 import org.apache.cxf.rs.security.oauth2.common.Client;
 import org.apache.cxf.rs.security.oauth2.common.OAuthError;
@@ -141,6 +145,18 @@ public class LiferayDynamicRegistrationService
 		_configurationProvider = configurationProvider;
 	}
 
+	public void setOAuth2ApplicationLocalService(
+		OAuth2ApplicationLocalService oAuth2ApplicationLocalService) {
+
+		_oAuth2ApplicationLocalService = oAuth2ApplicationLocalService;
+	}
+
+	public void setOAuth2AuthorizationLocalService(
+		OAuth2AuthorizationLocalService oAuth2AuthorizationLocalService) {
+
+		_oAuth2AuthorizationLocalService = oAuth2AuthorizationLocalService;
+	}
+
 	public void setPortal(Portal portal) {
 		_portal = portal;
 	}
@@ -160,6 +176,25 @@ public class LiferayDynamicRegistrationService
 	@Override
 	protected void checkRegistrationAccessToken(
 		Client client, String accessToken) {
+
+		OAuth2Authorization oAuth2Authorization =
+			_oAuth2AuthorizationLocalService.
+				fetchOAuth2AuthorizationByAccessTokenContent(accessToken);
+
+		if (oAuth2Authorization == null) {
+			throw ExceptionUtils.toNotAuthorizedException(null, null);
+		}
+
+		OAuth2Application oAuth2Application =
+			_oAuth2ApplicationLocalService.fetchOAuth2Application(
+				oAuth2Authorization.getOAuth2ApplicationId());
+
+		if ((oAuth2Application == null) ||
+			!Objects.equals(
+				oAuth2Application.getClientId(), client.getClientId())) {
+
+			throw ExceptionUtils.toNotAuthorizedException(null, null);
+		}
 	}
 
 	@Override
@@ -1000,6 +1035,8 @@ public class LiferayDynamicRegistrationService
 		"127.0.0.1", "[::1]", _HOST_LOCALHOST);
 
 	private ConfigurationProvider _configurationProvider;
+	private OAuth2ApplicationLocalService _oAuth2ApplicationLocalService;
+	private OAuth2AuthorizationLocalService _oAuth2AuthorizationLocalService;
 	private Portal _portal;
 
 }
