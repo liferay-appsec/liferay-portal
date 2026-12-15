@@ -5,16 +5,29 @@
 
 package com.liferay.portal.security.fips.internal.osgi.commands;
 
+import com.liferay.object.constants.ObjectFieldConstants;
+import com.liferay.object.field.util.EncryptedObjectFieldUtil;
+import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectField;
+import com.liferay.object.service.ObjectDefinitionLocalService;
+import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.osgi.util.osgi.commands.OSGiCommands;
+import com.liferay.petra.function.UnsafeBiConsumer;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
 import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
 import com.liferay.petra.sql.dsl.expression.Predicate;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.dao.orm.common.SQLTransformer;
+import com.liferay.portal.kernel.dao.jdbc.DataAccess;
 import com.liferay.portal.kernel.dao.orm.ActionableDynamicQuery;
+import com.liferay.portal.kernel.dao.orm.FinderCacheUtil;
+import com.liferay.portal.kernel.encryptor.Encryptor;
+import com.liferay.portal.kernel.encryptor.EncryptorException;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.PasswordTracker;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
@@ -28,18 +41,30 @@ import com.liferay.portal.kernel.security.pwd.PasswordEncryptorUtil;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.PasswordTrackerLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.util.Base64;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
+import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.security.fips.internal.security.pwd.FIPSPasswordUtil;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+
+import javax.crypto.spec.SecretKeySpec;
 
 import org.apache.felix.service.command.Descriptor;
 
@@ -53,6 +78,7 @@ import org.osgi.service.component.annotations.Reference;
 	property = {
 		"osgi.command.function=check",
 		"osgi.command.function=hashPlaintextPasswords",
+		"osgi.command.function=reencryptObjectEntries",
 		"osgi.command.scope=fips"
 	},
 	service = OSGiCommands.class
@@ -124,6 +150,113 @@ public class FIPSOSGiCommands implements OSGiCommands {
 		return StringUtil.merge(messages, StringPool.NEW_LINE);
 	}
 
+	@Descriptor(
+		"Reencrypt encrypted object field values with the configured key"
+	)
+	public String reencryptObjectEntries(String... companyIds)
+		throws Exception {
+
+		if (PropsValues.FIPS_ENABLED) {
+			return "Reencrypting is not allowed in FIPS mode";
+		}
+
+		if (!StringUtil.equalsIgnoreCase(
+				PropsValues.OBJECT_ENCRYPTION_ALGORITHM, "AES")) {
+
+			return StringBundler.concat(
+				"Reencrypting requires the property \"",
+				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM, "\" to be \"AES\"");
+		}
+
+		List<String> messages = new ArrayList<>();
+
+		_forEachEncryptedObjectField(
+			_getCompanyIds(companyIds),
+			(objectDefinition, objectField) -> messages.add(
+				_reencrypt(objectDefinition, objectField)));
+
+		if (messages.isEmpty()) {
+			return "No encrypted object fields were found";
+		}
+
+		return StringUtil.merge(messages, StringPool.NEW_LINE);
+	}
+
+	private void _forEachEncryptedObjectField(
+			long[] companyIds,
+			UnsafeBiConsumer<ObjectDefinition, ObjectField, Exception>
+				unsafeBiConsumer)
+		throws Exception {
+
+		_companyLocalService.forEachCompanyId(
+			companyId -> {
+				for (ObjectDefinition objectDefinition :
+						_objectDefinitionLocalService.getObjectDefinitions(
+							companyId, WorkflowConstants.STATUS_APPROVED)) {
+
+					for (ObjectField objectField :
+							_objectFieldLocalService.
+								getObjectFieldsByBusinessType(
+									objectDefinition.getObjectDefinitionId(),
+									ObjectFieldConstants.
+										BUSINESS_TYPE_ENCRYPTED)) {
+
+						unsafeBiConsumer.accept(objectDefinition, objectField);
+					}
+				}
+			},
+			companyIds);
+	}
+
+	private void _forEachEncryptedString(
+			ObjectDefinition objectDefinition, ObjectField objectField,
+			UnsafeBiConsumer<Long, String, Exception> unsafeBiConsumer)
+		throws Exception {
+
+		String pkObjectFieldDBColumnName =
+			objectDefinition.getPKObjectFieldDBColumnName();
+
+		String sql = StringBundler.concat(
+			"select ", pkObjectFieldDBColumnName, ", ",
+			objectField.getDBColumnName(), " from ",
+			objectField.getDBTableName(), " where ", pkObjectFieldDBColumnName,
+			" > ? and ", objectField.getDBColumnName(),
+			" is not null order by ", pkObjectFieldDBColumnName);
+
+		long primaryKey = 0;
+
+		while (true) {
+			Map<Long, String> encryptedStrings = new LinkedHashMap<>();
+
+			try (Connection connection = DataAccess.getConnection();
+
+				PreparedStatement preparedStatement =
+					connection.prepareStatement(sql)) {
+
+				preparedStatement.setLong(1, primaryKey);
+				preparedStatement.setMaxRows(_BATCH_SIZE);
+
+				try (ResultSet resultSet = preparedStatement.executeQuery()) {
+					while (resultSet.next()) {
+						encryptedStrings.put(
+							resultSet.getLong(pkObjectFieldDBColumnName),
+							resultSet.getString(objectField.getDBColumnName()));
+					}
+				}
+			}
+
+			if (encryptedStrings.isEmpty()) {
+				return;
+			}
+
+			for (Map.Entry<Long, String> entry : encryptedStrings.entrySet()) {
+				primaryKey = entry.getKey();
+
+				unsafeBiConsumer.accept(primaryKey, entry.getValue());
+			}
+		}
+	}
+
 	private String _getBootBlockers() throws Exception {
 		StringBundler sb = new StringBundler();
 
@@ -155,6 +288,15 @@ public class FIPSOSGiCommands implements OSGiCommands {
 		}
 
 		return sb.toString();
+	}
+
+	private long[] _getCompanyIds(String... companyIds) {
+		if (companyIds.length == 0) {
+			return ListUtil.toLongArray(
+				_companyLocalService.getCompanies(), Company::getCompanyId);
+		}
+
+		return ListUtil.toLongArray(Arrays.asList(companyIds), Long::parseLong);
 	}
 
 	private int _getCount(Predicate predicate) {
@@ -293,6 +435,108 @@ public class FIPSOSGiCommands implements OSGiCommands {
 		}
 	}
 
+	private boolean _isCurrent(String encryptedString) {
+		if (!encryptedString.startsWith(
+				EncryptedObjectFieldUtil.MARKER_PREFIX) ||
+			!encryptedString.endsWith(StringPool.CLOSE_CURLY_BRACE)) {
+
+			return false;
+		}
+
+		try {
+			_encryptor.decryptAuthenticated(
+				new SecretKeySpec(
+					Base64.decode(PropsValues.OBJECT_ENCRYPTION_KEY),
+					PropsValues.OBJECT_ENCRYPTION_ALGORITHM),
+				encryptedString.substring(
+					EncryptedObjectFieldUtil.MARKER_PREFIX.length(),
+					encryptedString.length() - 1));
+
+			return true;
+		}
+		catch (EncryptorException encryptorException) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(encryptorException);
+			}
+
+			return false;
+		}
+	}
+
+	private String _reencrypt(
+			ObjectDefinition objectDefinition, ObjectField objectField)
+		throws Exception {
+
+		AtomicInteger changedCount = new AtomicInteger();
+		AtomicInteger reencryptedCount = new AtomicInteger();
+		AtomicInteger undecryptableCount = new AtomicInteger();
+
+		try (Connection connection = DataAccess.getConnection();
+
+			PreparedStatement preparedStatement = connection.prepareStatement(
+				SQLTransformer.transform(
+					StringBundler.concat(
+						"update ", objectField.getDBTableName(), " set ",
+						objectField.getDBColumnName(), " = ? where ",
+						objectDefinition.getPKObjectFieldDBColumnName(),
+						" = ? and CAST_CLOB_TEXT(",
+						objectField.getDBColumnName(), ") = ?")))) {
+
+			_forEachEncryptedString(
+				objectDefinition, objectField,
+				(primaryKey, encryptedString) -> {
+					if (_isCurrent(encryptedString)) {
+						return;
+					}
+
+					String plaintext = null;
+
+					try {
+						plaintext = EncryptedObjectFieldUtil.decrypt(
+							encryptedString, _encryptor);
+					}
+					catch (EncryptorException encryptorException) {
+						if (_log.isWarnEnabled()) {
+							_log.warn(
+								StringBundler.concat(
+									"Unable to decrypt object field \"",
+									objectField.getName(),
+									"\" of object entry ", primaryKey),
+								encryptorException);
+						}
+
+						undecryptableCount.incrementAndGet();
+
+						return;
+					}
+
+					preparedStatement.setString(
+						1,
+						EncryptedObjectFieldUtil.encrypt(
+							_encryptor, plaintext));
+					preparedStatement.setLong(2, primaryKey);
+					preparedStatement.setString(3, encryptedString);
+
+					if (preparedStatement.executeUpdate() == 0) {
+						changedCount.incrementAndGet();
+
+						return;
+					}
+
+					reencryptedCount.incrementAndGet();
+				});
+		}
+
+		FinderCacheUtil.clearDSLQueryCache(objectField.getDBTableName());
+
+		return StringBundler.concat(
+			objectDefinition.getName(), StringPool.PERIOD,
+			objectField.getName(), " in company ",
+			objectDefinition.getCompanyId(), ": ", reencryptedCount,
+			" reencrypted, ", changedCount, " changed during reencryption, ",
+			undecryptableCount, " cannot be decrypted");
+	}
+
 	private void _writeFIPSAuditEvent(
 		long companyId, long deletedPasswordTrackersCount,
 		long hashedPasswordsCount) {
@@ -323,11 +567,22 @@ public class FIPSOSGiCommands implements OSGiCommands {
 		PasswordEncryptor.TYPE_SSHA, PasswordEncryptor.TYPE_UFC_CRYPT
 	};
 
+	private static final int _BATCH_SIZE = 1000;
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		FIPSOSGiCommands.class);
 
 	@Reference
 	private CompanyLocalService _companyLocalService;
+
+	@Reference
+	private Encryptor _encryptor;
+
+	@Reference
+	private ObjectDefinitionLocalService _objectDefinitionLocalService;
+
+	@Reference
+	private ObjectFieldLocalService _objectFieldLocalService;
 
 	@Reference
 	private PasswordTrackerLocalService _passwordTrackerLocalService;
