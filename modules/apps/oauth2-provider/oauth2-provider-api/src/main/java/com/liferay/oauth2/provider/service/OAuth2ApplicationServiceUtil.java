@@ -103,6 +103,12 @@ public class OAuth2ApplicationServiceUtil {
 		return getService().getOSGiServiceIdentifier();
 	}
 
+	public static String getPlaintextClientSecret(long oAuth2ApplicationId)
+		throws PortalException {
+
+		return getService().getPlaintextClientSecret(oAuth2ApplicationId);
+	}
+
 	public static OAuth2Application updateIcon(
 			long oAuth2ApplicationId, InputStream inputStream)
 		throws PortalException {

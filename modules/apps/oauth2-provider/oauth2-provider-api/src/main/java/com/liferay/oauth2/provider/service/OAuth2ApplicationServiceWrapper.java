@@ -116,6 +116,14 @@ public class OAuth2ApplicationServiceWrapper
 	}
 
 	@Override
+	public String getPlaintextClientSecret(long oAuth2ApplicationId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		return _oAuth2ApplicationService.getPlaintextClientSecret(
+			oAuth2ApplicationId);
+	}
+
+	@Override
 	public com.liferay.oauth2.provider.model.OAuth2Application updateIcon(
 			long oAuth2ApplicationId, java.io.InputStream inputStream)
 		throws com.liferay.portal.kernel.exception.PortalException {

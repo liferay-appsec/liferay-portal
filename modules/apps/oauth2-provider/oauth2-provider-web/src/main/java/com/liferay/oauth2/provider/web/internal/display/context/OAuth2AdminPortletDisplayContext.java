@@ -69,8 +69,8 @@ public class OAuth2AdminPortletDisplayContext
 				SessionMessages.get(portletRequest, "clientSecret"));
 		}
 
-		return OAuth2ApplicationLocalServiceUtil.getPlaintextClientSecret(
-			oAuth2Application);
+		return oAuth2ApplicationService.getPlaintextClientSecret(
+			oAuth2Application.getOAuth2ApplicationId());
 	}
 
 	public String getExtraPropertiesContent(

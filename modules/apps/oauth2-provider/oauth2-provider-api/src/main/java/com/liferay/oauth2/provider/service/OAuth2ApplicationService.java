@@ -90,6 +90,10 @@ public interface OAuth2ApplicationService extends BaseService {
 	 */
 	public String getOSGiServiceIdentifier();
 
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+	public String getPlaintextClientSecret(long oAuth2ApplicationId)
+		throws PortalException;
+
 	public OAuth2Application updateIcon(
 			long oAuth2ApplicationId, InputStream inputStream)
 		throws PortalException;

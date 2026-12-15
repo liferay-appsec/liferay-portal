@@ -163,6 +163,20 @@ public class OAuth2ApplicationServiceImpl
 	}
 
 	@Override
+	public String getPlaintextClientSecret(long oAuth2ApplicationId)
+		throws PortalException {
+
+		OAuth2Application oAuth2Application =
+			oAuth2ApplicationPersistence.findByPrimaryKey(oAuth2ApplicationId);
+
+		_oAuth2ApplicationModelResourcePermission.check(
+			getPermissionChecker(), oAuth2Application, ActionKeys.UPDATE);
+
+		return oAuth2ApplicationLocalService.getPlaintextClientSecret(
+			oAuth2Application);
+	}
+
+	@Override
 	public OAuth2Application updateIcon(
 			long oAuth2ApplicationId, InputStream inputStream)
 		throws PortalException {
