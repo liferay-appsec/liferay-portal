@@ -66,6 +66,10 @@ public class OpenSSOImpl implements OpenSSO {
 
 		Map<String, String> nameValues = new HashMap<>();
 
+		if (!_isAllowedURL(serviceURL)) {
+			return nameValues;
+		}
+
 		String url = serviceURL.concat(_GET_ATTRIBUTES);
 
 		try {
@@ -75,6 +79,7 @@ public class OpenSSOImpl implements OpenSSO {
 				(HttpURLConnection)urlObj.openConnection();
 
 			httpURLConnection.setDoOutput(true);
+			httpURLConnection.setInstanceFollowRedirects(false);
 			httpURLConnection.setRequestMethod("POST");
 			httpURLConnection.setRequestProperty(
 				"Content-type", "application/x-www-form-urlencoded");
@@ -151,6 +156,14 @@ public class OpenSSOImpl implements OpenSSO {
 			return cookieNames;
 		}
 
+		if (!_isAllowedURL(serviceURL)) {
+			if (_log.isWarnEnabled()) {
+				_log.warn("Service URL " + serviceURL + " is not allowed");
+			}
+
+			return new String[0];
+		}
+
 		List<String> cookieNamesList = new ArrayList<>();
 
 		try {
@@ -162,6 +175,8 @@ public class OpenSSOImpl implements OpenSSO {
 
 			HttpURLConnection httpURLConnection =
 				(HttpURLConnection)urlObj.openConnection();
+
+			httpURLConnection.setInstanceFollowRedirects(false);
 
 			InputStream inputStream =
 				(InputStream)httpURLConnection.getContent();
@@ -195,6 +210,8 @@ public class OpenSSOImpl implements OpenSSO {
 			urlObj = new URL(url);
 
 			httpURLConnection = (HttpURLConnection)urlObj.openConnection();
+
+			httpURLConnection.setInstanceFollowRedirects(false);
 
 			if (httpURLConnection.getResponseCode() !=
 					HttpURLConnection.HTTP_OK) {
@@ -259,7 +276,9 @@ public class OpenSSOImpl implements OpenSSO {
 
 		String[] cookieNames = getCookieNames(serviceURL);
 
-		if (!_hasCookieNames(httpServletRequest, cookieNames)) {
+		if (!_hasCookieNames(httpServletRequest, cookieNames) ||
+			!_isAllowedURL(serviceURL)) {
+
 			return false;
 		}
 
@@ -290,7 +309,13 @@ public class OpenSSOImpl implements OpenSSO {
 						_VALIDATE_TOKEN_VERSION_13, "{#subjectId}",
 						URLCodec.encodeURL(subjectId)));
 
-				String json = _http.URLtoString(url, true);
+				Http.Options options = new Http.Options();
+
+				options.setFollowRedirects(false);
+				options.setLocation(url);
+				options.setPost(true);
+
+				String json = _http.URLtoString(options);
 
 				try {
 					JSONObject jsonObject = _jsonFactory.createJSONObject(json);
@@ -320,6 +345,7 @@ public class OpenSSOImpl implements OpenSSO {
 				(HttpURLConnection)urlObj.openConnection();
 
 			httpURLConnection.setDoOutput(true);
+			httpURLConnection.setInstanceFollowRedirects(false);
 			httpURLConnection.setRequestMethod("POST");
 			httpURLConnection.setRequestProperty(
 				"Content-type", "application/x-www-form-urlencoded");
@@ -382,6 +408,8 @@ public class OpenSSOImpl implements OpenSSO {
 
 			HttpURLConnection httpURLConnection =
 				(HttpURLConnection)urlObj.openConnection();
+
+			httpURLConnection.setInstanceFollowRedirects(false);
 
 			int responseCode = httpURLConnection.getResponseCode();
 
