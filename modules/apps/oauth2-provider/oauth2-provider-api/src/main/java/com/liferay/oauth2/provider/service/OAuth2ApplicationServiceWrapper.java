@@ -182,4 +182,4 @@ public class OAuth2ApplicationServiceWrapper
 	private OAuth2ApplicationService _oAuth2ApplicationService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-893493330
+// LIFERAY-SERVICE-BUILDER-HASH:-1379704773

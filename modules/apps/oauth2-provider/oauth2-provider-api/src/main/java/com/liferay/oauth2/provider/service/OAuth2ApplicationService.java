@@ -114,4 +114,4 @@ public interface OAuth2ApplicationService extends BaseService {
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1003406157
+// LIFERAY-SERVICE-BUILDER-HASH:-1777555188

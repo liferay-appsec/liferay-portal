@@ -337,6 +337,46 @@ public class OAuth2ApplicationServiceHttp {
 		}
 	}
 
+	public static String getPlaintextClientSecret(
+			HttpPrincipal httpPrincipal, long oAuth2ApplicationId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		try {
+			MethodKey methodKey = new MethodKey(
+				OAuth2ApplicationServiceUtil.class, "getPlaintextClientSecret",
+				_getPlaintextClientSecretParameterTypes7);
+
+			MethodHandler methodHandler = new MethodHandler(
+				methodKey, oAuth2ApplicationId);
+
+			Object returnObj = null;
+
+			try {
+				returnObj = TunnelUtil.invoke(httpPrincipal, methodHandler);
+			}
+			catch (Exception exception) {
+				if (exception instanceof
+						com.liferay.portal.kernel.exception.PortalException) {
+
+					throw (com.liferay.portal.kernel.exception.PortalException)
+						exception;
+				}
+
+				throw new com.liferay.portal.kernel.exception.SystemException(
+					exception);
+			}
+
+			return (String)returnObj;
+		}
+		catch (com.liferay.portal.kernel.exception.SystemException
+					systemException) {
+
+			_log.error(systemException, systemException);
+
+			throw systemException;
+		}
+	}
+
 	public static com.liferay.oauth2.provider.model.OAuth2Application
 			updateIcon(
 				HttpPrincipal httpPrincipal, long oAuth2ApplicationId,
@@ -346,7 +386,7 @@ public class OAuth2ApplicationServiceHttp {
 		try {
 			MethodKey methodKey = new MethodKey(
 				OAuth2ApplicationServiceUtil.class, "updateIcon",
-				_updateIconParameterTypes7);
+				_updateIconParameterTypes8);
 
 			MethodHandler methodHandler = new MethodHandler(
 				methodKey, oAuth2ApplicationId, inputStream);
@@ -398,7 +438,7 @@ public class OAuth2ApplicationServiceHttp {
 		try {
 			MethodKey methodKey = new MethodKey(
 				OAuth2ApplicationServiceUtil.class, "updateOAuth2Application",
-				_updateOAuth2ApplicationParameterTypes8);
+				_updateOAuth2ApplicationParameterTypes9);
 
 			MethodHandler methodHandler = new MethodHandler(
 				methodKey, oAuth2ApplicationId, oAuth2ApplicationScopeAliasesId,
@@ -446,7 +486,7 @@ public class OAuth2ApplicationServiceHttp {
 		try {
 			MethodKey methodKey = new MethodKey(
 				OAuth2ApplicationServiceUtil.class, "updateScopeAliases",
-				_updateScopeAliasesParameterTypes9);
+				_updateScopeAliasesParameterTypes10);
 
 			MethodHandler methodHandler = new MethodHandler(
 				methodKey, oAuth2ApplicationId, scopeAliasesList);
@@ -507,10 +547,12 @@ public class OAuth2ApplicationServiceHttp {
 		};
 	private static final Class<?>[] _getOAuth2ApplicationsCountParameterTypes6 =
 		new Class[] {long.class};
-	private static final Class<?>[] _updateIconParameterTypes7 = new Class[] {
+	private static final Class<?>[] _getPlaintextClientSecretParameterTypes7 =
+		new Class[] {long.class};
+	private static final Class<?>[] _updateIconParameterTypes8 = new Class[] {
 		long.class, java.io.InputStream.class
 	};
-	private static final Class<?>[] _updateOAuth2ApplicationParameterTypes8 =
+	private static final Class<?>[] _updateOAuth2ApplicationParameterTypes9 =
 		new Class[] {
 			long.class, long.class, java.util.List.class, String.class,
 			long.class, String.class, int.class, String.class, String.class,
@@ -518,8 +560,8 @@ public class OAuth2ApplicationServiceHttp {
 			String.class, String.class, java.util.List.class, boolean.class,
 			boolean.class
 		};
-	private static final Class<?>[] _updateScopeAliasesParameterTypes9 =
+	private static final Class<?>[] _updateScopeAliasesParameterTypes10 =
 		new Class[] {long.class, java.util.List.class};
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-471470981
+// LIFERAY-SERVICE-BUILDER-HASH:-1866189625
