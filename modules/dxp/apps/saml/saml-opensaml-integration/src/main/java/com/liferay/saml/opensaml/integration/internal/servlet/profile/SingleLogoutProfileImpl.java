@@ -920,7 +920,11 @@ public class SingleLogoutProfileImpl
 			if (!sessionIndexes.isEmpty()) {
 				SessionIndex sessionIndex = sessionIndexes.get(0);
 
-				samlSsoSessionId = sessionIndex.getSessionIndex();
+				if (!Objects.equals(
+						samlSsoSessionId, sessionIndex.getSessionIndex())) {
+
+					samlSsoSessionId = null;
+				}
 			}
 		}
 
