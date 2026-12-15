@@ -16,14 +16,17 @@ import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.security.sso.OpenSSO;
 import com.liferay.portal.kernel.settings.CompanyServiceSettingsLocator;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.InetAddressUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.security.configuration.URLFetchSecurityCompanyConfiguration;
 import com.liferay.portal.security.sso.opensso.configuration.OpenSSOConfiguration;
 import com.liferay.portal.security.sso.opensso.constants.OpenSSOConfigurationKeys;
 import com.liferay.portal.security.sso.opensso.constants.OpenSSOConstants;
@@ -36,6 +39,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.MalformedURLException;
 import java.net.URL;
 
@@ -43,6 +47,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.osgi.service.component.annotations.Component;
@@ -349,26 +354,9 @@ public class OpenSSOImpl implements OpenSSO {
 
 	@Override
 	public boolean isValidServiceUrl(String serviceURL) {
-		if (Validator.isNull(serviceURL)) {
-			return false;
-		}
-
-		try {
-			URL url = new URL(serviceURL);
-
-			if (InetAddressUtil.isLocalInetAddress(
-					InetAddressUtil.getInetAddressByName(url.getHost()))) {
-
-				if (_log.isDebugEnabled()) {
-					_log.debug("Service URL " + serviceURL + " is not allowed");
-				}
-
-				return false;
-			}
-		}
-		catch (IOException ioException) {
+		if (!_isAllowedURL(serviceURL)) {
 			if (_log.isDebugEnabled()) {
-				_log.debug(ioException);
+				_log.debug("Service URL " + serviceURL + " is not allowed");
 			}
 
 			return false;
@@ -385,7 +373,7 @@ public class OpenSSOImpl implements OpenSSO {
 
 	@Override
 	public boolean isValidUrl(String url) {
-		if (Validator.isNull(url)) {
+		if (!_isAllowedURL(url)) {
 			return false;
 		}
 
@@ -479,6 +467,63 @@ public class OpenSSOImpl implements OpenSSO {
 
 		if (_log.isInfoEnabled()) {
 			_log.info("No OpenSSO cookies: " + StringUtil.merge(cookieNames));
+		}
+
+		return false;
+	}
+
+	private boolean _isAllowedURL(String url) {
+		try {
+			URL urlObj = new URL(url);
+
+			String protocol = urlObj.getProtocol();
+
+			if (!Objects.equals(protocol, Http.HTTP) &&
+				!Objects.equals(protocol, Http.HTTPS)) {
+
+				return false;
+			}
+
+			String host = urlObj.getHost();
+
+			if (Validator.isNull(host)) {
+				return false;
+			}
+
+			URLFetchSecurityCompanyConfiguration
+				urlFetchSecurityCompanyConfiguration =
+					_configurationProvider.getCompanyConfiguration(
+						URLFetchSecurityCompanyConfiguration.class,
+						CompanyThreadLocal.getCompanyId());
+
+			String[] urlHostsAllowed =
+				urlFetchSecurityCompanyConfiguration.urlHostsAllowed();
+
+			if (ArrayUtil.isNotEmpty(urlHostsAllowed) &&
+				!ArrayUtil.contains(urlHostsAllowed, host, true)) {
+
+				return false;
+			}
+
+			if (urlFetchSecurityCompanyConfiguration.
+					urlLocalNetworkAccessEnabled()) {
+
+				return true;
+			}
+
+			InetAddress inetAddress = InetAddressUtil.getInetAddressByName(
+				host);
+
+			if (inetAddress == null) {
+				return false;
+			}
+
+			return !InetAddressUtil.isLocalInetAddress(inetAddress);
+		}
+		catch (Exception exception) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(exception);
+			}
 		}
 
 		return false;
