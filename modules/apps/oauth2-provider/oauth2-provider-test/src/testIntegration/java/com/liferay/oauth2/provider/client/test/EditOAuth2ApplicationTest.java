@@ -8,21 +8,36 @@ package com.liferay.oauth2.provider.client.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.oauth2.provider.constants.GrantType;
 import com.liferay.oauth2.provider.model.OAuth2Application;
+import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalServiceUtil;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.portlet.bridges.mvc.MVCRenderCommand;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.service.CompanyLocalServiceUtil;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
 import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderRequest;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletRenderResponse;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
+import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
 import jakarta.ws.rs.client.Invocation;
@@ -59,10 +74,14 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 	@Test
 	public void test() throws Exception {
 		_assertEscapedOnce(
-			_getEditOAuth2ApplicationPageBodyString(0), _user.getScreenName());
+			_getEditOAuth2ApplicationPageBodyString(null, 0, _user),
+			_user.getScreenName());
 		_assertEscapedOnce(
-			_getEditOAuth2ApplicationPageBodyString(_oAuth2ApplicationId),
+			_getEditOAuth2ApplicationPageBodyString(
+				null, _oAuth2ApplicationId, _user),
 			_clientCredentialUser.getScreenName());
+
+		_testGetClientSecretWithViewPermission();
 	}
 
 	@Override
@@ -79,8 +98,35 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 			HtmlUtil.escapeAttribute(userName), matcher.group(1));
 	}
 
+	private String _getClientSecret(User user) throws Exception {
+		MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+			new MockLiferayPortletRenderRequest();
+
+		ThemeDisplay themeDisplay = new ThemeDisplay();
+
+		themeDisplay.setLocale(LocaleUtil.getDefault());
+
+		mockLiferayPortletRenderRequest.setAttribute(
+			WebKeys.THEME_DISPLAY, themeDisplay);
+
+		_mvcRenderCommand.render(
+			mockLiferayPortletRenderRequest,
+			new MockLiferayPortletRenderResponse());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user)) {
+
+			return ReflectionTestUtil.invoke(
+				mockLiferayPortletRenderRequest.getAttribute(
+					"OAUTH2_ADMIN_PORTLET_DISPLAY_CONTEXT"),
+				"getClientSecret", new Class<?>[] {OAuth2Application.class},
+				OAuth2ApplicationLocalServiceUtil.getOAuth2Application(
+					_oAuth2ApplicationId));
+		}
+	}
+
 	private String _getEditOAuth2ApplicationPageBodyString(
-			long oAuth2ApplicationId)
+			String mvcPath, long oAuth2ApplicationId, User user)
 		throws Exception {
 
 		String portletNamespace = PortalUtil.getPortletNamespace(_PORTLET_ID);
@@ -89,6 +135,15 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 			PortalUtil.getControlPanelFullURL(
 				TestPropsValues.getGroupId(), _PORTLET_ID,
 				HashMapBuilder.put(
+					portletNamespace + "mvcPath",
+					() -> {
+						if (mvcPath == null) {
+							return null;
+						}
+
+						return new String[] {mvcPath};
+					}
+				).put(
 					portletNamespace + "mvcRenderCommandName",
 					new String[] {"/oauth2_provider/update_oauth2_application"}
 				).put(
@@ -110,7 +165,7 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 
 		Function<WebTarget, Invocation.Builder> invocationBuilderFunction =
 			getAuthenticatedInvocationBuilderFunction(
-				_user.getEmailAddress(), _PASSWORD, null);
+				user.getEmailAddress(), _PASSWORD, null);
 
 		Invocation.Builder invocationBuilder = invocationBuilderFunction.apply(
 			webTarget);
@@ -123,6 +178,53 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 		return response.readEntity(String.class);
 	}
 
+	private void _testGetClientSecretWithViewPermission() throws Exception {
+		ResourcePermissionLocalServiceUtil.setResourcePermissions(
+			TestPropsValues.getCompanyId(), OAuth2Application.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_oAuth2ApplicationId), _viewRole.getRoleId(),
+			new String[] {ActionKeys.UPDATE, ActionKeys.VIEW});
+
+		Assert.assertEquals(CLIENT_SECRET, _getClientSecret(_viewUser));
+
+		String pageBodyString = _getEditOAuth2ApplicationPageBodyString(
+			null, _oAuth2ApplicationId, _viewUser);
+
+		Assert.assertTrue(pageBodyString.contains(CLIENT_SECRET));
+
+		pageBodyString = _getEditOAuth2ApplicationPageBodyString(
+			"/admin/edit_application_credentials.jsp", _oAuth2ApplicationId,
+			_viewUser);
+
+		Assert.assertTrue(pageBodyString.contains(CLIENT_SECRET));
+
+		ResourcePermissionLocalServiceUtil.setResourcePermissions(
+			TestPropsValues.getCompanyId(), OAuth2Application.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_oAuth2ApplicationId), _viewRole.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+
+		PrincipalException.MustHavePermission principalException =
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class,
+				() -> _getClientSecret(_viewUser));
+
+		Assert.assertArrayEquals(
+			new String[] {ActionKeys.UPDATE}, principalException.actionId);
+
+		pageBodyString = _getEditOAuth2ApplicationPageBodyString(
+			null, _oAuth2ApplicationId, _viewUser);
+
+		Assert.assertFalse(pageBodyString.contains(CLIENT_SECRET));
+
+		pageBodyString = _getEditOAuth2ApplicationPageBodyString(
+			"/admin/edit_application_credentials.jsp", _oAuth2ApplicationId,
+			_viewUser);
+
+		Assert.assertFalse(pageBodyString.contains(CLIENT_SECRET));
+		Assert.assertTrue(pageBodyString.contains(_clientId));
+	}
+
 	private static final String _PASSWORD = RandomTestUtil.randomString();
 
 	private static final String _PORTLET_ID =
@@ -132,8 +234,18 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 		Pattern.compile("_clientCredentialUserName\"[^>]*?value=\"([^\"]*)\"");
 
 	private User _clientCredentialUser;
+	private String _clientId;
+
+	@Inject(
+		filter = "mvc.command.name=/oauth2_provider/update_oauth2_application",
+		type = MVCRenderCommand.class
+	)
+	private MVCRenderCommand _mvcRenderCommand;
+
 	private long _oAuth2ApplicationId;
 	private User _user;
+	private Role _viewRole;
+	private User _viewUser;
 
 	private class EditOAuth2ApplicationTestPreparatorBundleActivator
 		extends BaseTestPreparatorBundleActivator {
@@ -150,12 +262,34 @@ public class EditOAuth2ApplicationTest extends BaseClientTestCase {
 				Collections.singletonList(GrantType.CLIENT_CREDENTIALS),
 				Collections.singletonList("everything"));
 
+			_clientId = oAuth2Application.getClientId();
 			_oAuth2ApplicationId = oAuth2Application.getOAuth2ApplicationId();
 
 			Role role = RoleLocalServiceUtil.getRole(
 				companyId, RoleConstants.ADMINISTRATOR);
 
 			UserLocalServiceUtil.addRoleUser(role.getRoleId(), _user);
+
+			_viewRole = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+			autoCloseables.add(
+				() -> RoleLocalServiceUtil.deleteRole(_viewRole.getRoleId()));
+
+			ResourcePermissionLocalServiceUtil.setResourcePermissions(
+				companyId, OAuth2Application.class.getName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(_oAuth2ApplicationId), _viewRole.getRoleId(),
+				new String[] {ActionKeys.VIEW});
+			ResourcePermissionLocalServiceUtil.setResourcePermissions(
+				companyId, _PORTLET_ID, ResourceConstants.SCOPE_COMPANY,
+				String.valueOf(companyId), _viewRole.getRoleId(),
+				new String[] {
+					ActionKeys.ACCESS_IN_CONTROL_PANEL, ActionKeys.VIEW
+				});
+
+			_viewUser = _addUser(companyId);
+
+			UserLocalServiceUtil.addRoleUser(_viewRole.getRoleId(), _viewUser);
 		}
 
 		private User _addUser(long companyId) throws Exception {
