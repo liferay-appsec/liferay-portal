@@ -1132,6 +1132,20 @@ public class SingleLogoutProfileImpl
 			MessageContext<?> messageContext)
 		throws Exception {
 
+		SAMLBindingContext samlBindingContext = messageContext.getSubcontext(
+			SAMLBindingContext.class);
+
+		String binding = samlBindingContext.getBindingUri();
+
+		if (binding.equals(SAMLConstants.SAML2_SOAP11_BINDING_URI)) {
+			_sendIdpLogoutResponse(
+				httpServletRequest, httpServletResponse,
+				StatusCode.UNSUPPORTED_BINDING,
+				new SamlSloContext(null, messageContext));
+
+			return;
+		}
+
 		SamlSloContext samlSloContext = _getSamlSloContext(
 			httpServletRequest, messageContext);
 
@@ -1146,17 +1160,7 @@ public class SingleLogoutProfileImpl
 
 		Set<String> samlSpEntityIds = samlSloContext.getSamlSpEntityIds();
 
-		SAMLBindingContext samlBindingContext = messageContext.getSubcontext(
-			SAMLBindingContext.class);
-
-		String binding = samlBindingContext.getBindingUri();
-
-		if (binding.equals(SAMLConstants.SAML2_SOAP11_BINDING_URI)) {
-			_sendIdpLogoutResponse(
-				httpServletRequest, httpServletResponse,
-				StatusCode.UNSUPPORTED_BINDING, samlSloContext);
-		}
-		else if (!samlSpEntityIds.isEmpty()) {
+		if (!samlSpEntityIds.isEmpty()) {
 			_initiateIdpSingleLogout(httpServletRequest, httpServletResponse);
 		}
 		else {
