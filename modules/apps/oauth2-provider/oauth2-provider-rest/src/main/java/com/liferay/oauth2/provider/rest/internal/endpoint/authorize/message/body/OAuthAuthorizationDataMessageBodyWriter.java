@@ -11,6 +11,9 @@ import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.PropsUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriBuilder;
@@ -106,6 +109,16 @@ public class OAuthAuthorizationDataMessageBodyWriter
 		if (authorizeScreenURL.length() > _invokerFilterURIMaxLength) {
 			authorizeScreenURL = removeParameter(
 				authorizeScreenURL, OAuthConstants.SCOPE);
+
+			HttpServletRequest httpServletRequest =
+				portal.getOriginalServletRequest(
+					messageContext.getHttpServletRequest());
+
+			HttpSession httpSession = httpServletRequest.getSession();
+
+			httpSession.setAttribute(
+				"oauth2_scope_" + oAuthAuthorizationData.getAuthenticityToken(),
+				oAuthAuthorizationData.getProposedScope());
 		}
 
 		return authorizeScreenURL;
