@@ -30,7 +30,12 @@ public class SamlUserAttributeUtil {
 		Function<User, Object> attributeGetterFunction =
 			attributeGetterFunctions.get(attributeName);
 
-		if (attributeGetterFunction == null) {
+		if ((attributeGetterFunction == null) ||
+			Objects.equals(attributeName, "digest") ||
+			Objects.equals(attributeName, "password") ||
+			Objects.equals(attributeName, "reminderQueryAnswer") ||
+			Objects.equals(attributeName, "reminderQueryQuestion")) {
+
 			_log.error("Unsupported user attribute " + attributeName);
 
 			return null;
