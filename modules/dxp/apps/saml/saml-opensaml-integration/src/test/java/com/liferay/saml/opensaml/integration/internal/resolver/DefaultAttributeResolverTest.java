@@ -853,23 +853,21 @@ public class DefaultAttributeResolverTest extends BaseSamlTestCase {
 	private void _assertLogEntries(LogCapture logCapture) {
 		List<LogEntry> logEntries = logCapture.getLogEntries();
 
-		String[] attributeNames = {
-			"digest", "password", "reminderQueryAnswer",
-			"reminderQueryQuestion", "unknown"
-		};
+		_assertLogEntry(logEntries.get(0), "digest");
+		_assertLogEntry(logEntries.get(1), "password");
+		_assertLogEntry(logEntries.get(2), "reminderQueryAnswer");
+		_assertLogEntry(logEntries.get(3), "reminderQueryQuestion");
+		_assertLogEntry(logEntries.get(4), "unknown");
 
-		for (int i = 0; i < attributeNames.length; i++) {
-			LogEntry logEntry = logEntries.get(i);
+		Assert.assertEquals(logEntries.toString(), 5, logEntries.size());
+	}
 
-			Assert.assertEquals(
-				"Unsupported user attribute " + attributeNames[i],
-				logEntry.getMessage());
-			Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
-			Assert.assertNull(logEntry.getThrowable());
-		}
-
+	private void _assertLogEntry(LogEntry logEntry, String attributeName) {
 		Assert.assertEquals(
-			logEntries.toString(), attributeNames.length, logEntries.size());
+			"Unsupported user attribute " + attributeName,
+			logEntry.getMessage());
+		Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
+		Assert.assertNull(logEntry.getThrowable());
 	}
 
 	private final AtomicReference<String[]> _attributeNamesAtomicReference =
