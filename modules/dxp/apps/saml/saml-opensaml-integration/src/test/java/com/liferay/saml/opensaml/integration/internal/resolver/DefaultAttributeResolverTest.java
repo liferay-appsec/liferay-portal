@@ -189,7 +189,10 @@ public class DefaultAttributeResolverTest extends BaseSamlTestCase {
 
 		_attributeNamesAtomicReference.set(
 			new String[] {
-				"map:mail=emailAddress", "map:name=fullName",
+				"map:digest=digest", "map:mail=emailAddress",
+				"map:name=fullName", "map:password=password",
+				"map:reminderQueryAnswer=reminderQueryAnswer",
+				"map:reminderQueryQuestion=reminderQueryQuestion",
 				"map:status=status", "map:unknown=unknown"
 			});
 
@@ -622,8 +625,9 @@ public class DefaultAttributeResolverTest extends BaseSamlTestCase {
 
 		_attributeNamesAtomicReference.set(
 			new String[] {
-				"createDate", "emailAddress", "firstName", "fullName",
-				"lastName", "screenName", "unknown", "uuid"
+				"createDate", "digest", "emailAddress", "firstName", "fullName",
+				"lastName", "password", "reminderQueryAnswer",
+				"reminderQueryQuestion", "screenName", "unknown", "uuid"
 			});
 
 		AttributePublisherImpl attributePublisherImpl =
@@ -849,14 +853,23 @@ public class DefaultAttributeResolverTest extends BaseSamlTestCase {
 	private void _assertLogEntries(LogCapture logCapture) {
 		List<LogEntry> logEntries = logCapture.getLogEntries();
 
-		LogEntry logEntry = logEntries.get(0);
+		String[] attributeNames = {
+			"digest", "password", "reminderQueryAnswer",
+			"reminderQueryQuestion", "unknown"
+		};
+
+		for (int i = 0; i < attributeNames.length; i++) {
+			LogEntry logEntry = logEntries.get(i);
+
+			Assert.assertEquals(
+				"Unsupported user attribute " + attributeNames[i],
+				logEntry.getMessage());
+			Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
+			Assert.assertNull(logEntry.getThrowable());
+		}
 
 		Assert.assertEquals(
-			"Unsupported user attribute unknown", logEntry.getMessage());
-		Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
-		Assert.assertNull(logEntry.getThrowable());
-
-		Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+			logEntries.toString(), attributeNames.length, logEntries.size());
 	}
 
 	private final AtomicReference<String[]> _attributeNamesAtomicReference =

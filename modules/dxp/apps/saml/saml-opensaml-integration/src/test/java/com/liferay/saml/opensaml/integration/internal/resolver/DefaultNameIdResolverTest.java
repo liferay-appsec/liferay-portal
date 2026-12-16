@@ -8,6 +8,7 @@ package com.liferay.saml.opensaml.integration.internal.resolver;
 import com.liferay.expando.kernel.model.ExpandoBridge;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.model.impl.UserImpl;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
@@ -156,13 +157,31 @@ public class DefaultNameIdResolverTest extends BaseSamlTestCase {
 
 	@Test
 	public void testResolveUnknownNameId() throws Exception {
-		_nameIdAttributeNameAtomicReference.set("unknown");
+		User user = new UserImpl();
+
+		user.setPassword(RandomTestUtil.randomString());
+		user.setDigest(RandomTestUtil.randomString());
+		user.setReminderQueryQuestion(RandomTestUtil.randomString());
+		user.setReminderQueryAnswer(RandomTestUtil.randomString());
+
+		_testResolveUnknownNameId("digest", user);
+		_testResolveUnknownNameId("password", user);
+		_testResolveUnknownNameId("reminderQueryAnswer", user);
+		_testResolveUnknownNameId("reminderQueryQuestion", user);
+		_testResolveUnknownNameId("unknown", user);
+	}
+
+	private void _testResolveUnknownNameId(
+			String nameIdAttributeName, User user)
+		throws Exception {
+
+		_nameIdAttributeNameAtomicReference.set(nameIdAttributeName);
 
 		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
 				SamlUserAttributeUtil.class.getName(), LoggerTestUtil.ERROR)) {
 
 			String nameId = _defaultNameIdResolver.resolve(
-				new UserImpl(), SP_ENTITY_ID, null, null, false, null);
+				user, SP_ENTITY_ID, null, null, false, null);
 
 			Assert.assertEquals(StringPool.BLANK, nameId);
 
@@ -171,7 +190,8 @@ public class DefaultNameIdResolverTest extends BaseSamlTestCase {
 			LogEntry logEntry = logEntries.get(0);
 
 			Assert.assertEquals(
-				"Unsupported user attribute unknown", logEntry.getMessage());
+				"Unsupported user attribute " + nameIdAttributeName,
+				logEntry.getMessage());
 			Assert.assertEquals(LoggerTestUtil.ERROR, logEntry.getPriority());
 			Assert.assertNull(logEntry.getThrowable());
 
