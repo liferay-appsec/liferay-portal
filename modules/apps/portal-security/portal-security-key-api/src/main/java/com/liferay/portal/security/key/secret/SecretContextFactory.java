@@ -5,6 +5,8 @@
 
 package com.liferay.portal.security.key.secret;
 
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 
 import java.util.Collections;
@@ -51,13 +53,30 @@ public class SecretContextFactory {
 	}
 
 	public static SettingsSecretContext fromSettings(
+		GroupLocalService groupLocalService,
+		GroupServiceSettingsLocator groupServiceSettingsLocator, String key) {
+
+		if (groupLocalService == null) {
+			throw new IllegalArgumentException("Group local service is null");
+		}
+
+		if (groupServiceSettingsLocator == null) {
+			throw new IllegalArgumentException(
+				"Group service settings locator is null");
+		}
+
+		return new SettingsSecretContext(
+			groupLocalService, key, groupServiceSettingsLocator);
+	}
+
+	public static SettingsSecretContext fromSettings(
 		String key, SettingsLocator settingsLocator) {
 
 		if (settingsLocator == null) {
 			throw new IllegalArgumentException("Settings locator is null");
 		}
 
-		return new SettingsSecretContext(key, settingsLocator);
+		return new SettingsSecretContext(null, key, settingsLocator);
 	}
 
 }

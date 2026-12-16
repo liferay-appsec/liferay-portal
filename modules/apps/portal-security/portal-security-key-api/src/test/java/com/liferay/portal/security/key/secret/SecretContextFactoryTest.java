@@ -5,6 +5,8 @@
 
 package com.liferay.portal.security.key.secret;
 
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.settings.SystemSettingsLocator;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -19,6 +21,8 @@ import org.junit.Assert;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+
+import org.mockito.Mockito;
 
 /**
  * @author Rafael Praxedes
@@ -77,6 +81,31 @@ public class SecretContextFactoryTest {
 		Assert.assertThrows(
 			IllegalArgumentException.class,
 			() -> SecretContextFactory.fromSettings(null, settingsLocator));
+
+		GroupLocalService groupLocalService = Mockito.mock(
+			GroupLocalService.class);
+		GroupServiceSettingsLocator groupServiceSettingsLocator =
+			new GroupServiceSettingsLocator(
+				RandomTestUtil.randomLong(), RandomTestUtil.randomString());
+
+		settingsSecretContext = SecretContextFactory.fromSettings(
+			groupLocalService, groupServiceSettingsLocator, key);
+
+		Assert.assertSame(
+			groupLocalService, settingsSecretContext.getGroupLocalService());
+		Assert.assertEquals(key, settingsSecretContext.getKey());
+		Assert.assertSame(
+			groupServiceSettingsLocator,
+			settingsSecretContext.getSettingsLocator());
+
+		Assert.assertThrows(
+			IllegalArgumentException.class,
+			() -> SecretContextFactory.fromSettings(
+				groupLocalService, null, key));
+		Assert.assertThrows(
+			IllegalArgumentException.class,
+			() -> SecretContextFactory.fromSettings(
+				null, groupServiceSettingsLocator, key));
 	}
 
 	private void _assertConfigurationSecretContext(

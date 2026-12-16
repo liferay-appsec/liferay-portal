@@ -5,6 +5,7 @@
 
 package com.liferay.portal.security.key.secret;
 
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 
 /**
@@ -12,18 +13,25 @@ import com.liferay.portal.kernel.settings.SettingsLocator;
  */
 public class SettingsSecretContext extends SecretContext {
 
+	public GroupLocalService getGroupLocalService() {
+		return _groupLocalService;
+	}
+
 	public SettingsLocator getSettingsLocator() {
 		return _settingsLocator;
 	}
 
 	protected SettingsSecretContext(
-		String key, SettingsLocator settingsLocator) {
+		GroupLocalService groupLocalService, String key,
+		SettingsLocator settingsLocator) {
 
 		super(key);
 
+		_groupLocalService = groupLocalService;
 		_settingsLocator = settingsLocator;
 	}
 
+	private final GroupLocalService _groupLocalService;
 	private final SettingsLocator _settingsLocator;
 
 }
