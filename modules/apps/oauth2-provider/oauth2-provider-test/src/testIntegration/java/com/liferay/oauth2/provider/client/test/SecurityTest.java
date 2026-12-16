@@ -60,6 +60,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Assert;
 import org.junit.ClassRule;
@@ -265,6 +267,22 @@ public class SecurityTest extends BaseClientTestCase {
 				"error_description", "Client Redirect Uri is invalid"
 			).toString(),
 			getBodyAsString(response), true);
+	}
+
+	@Test
+	public void testPreventScopeLossOnLongAuthorizationRequest() {
+		Matcher matcher = _scopeInputPattern.matcher(
+			_getAuthorizationPageBodyString(
+				webTarget -> webTarget.queryParam(
+					"client_id", _CLIENT_ID_LONG_SCOPE
+				).queryParam(
+					"response_type", "code"
+				).queryParam(
+					"scope", _LONG_SCOPE
+				)));
+
+		Assert.assertTrue(matcher.find());
+		Assert.assertEquals(_LONG_SCOPE, matcher.group(1));
 	}
 
 	@Test
@@ -560,6 +578,9 @@ public class SecurityTest extends BaseClientTestCase {
 	private static final String _CLIENT_ID_DEFAULT_USER =
 		RandomTestUtil.randomString();
 
+	private static final String _CLIENT_ID_LONG_SCOPE =
+		RandomTestUtil.randomString();
+
 	private static final String _CLIENT_ID_THUMBNAIL_URL =
 		RandomTestUtil.randomString();
 
@@ -577,6 +598,8 @@ public class SecurityTest extends BaseClientTestCase {
 
 	private static final String _INJECTED_SCRIPT = "<script>alert(1)</script>";
 
+	private static final String _LONG_SCOPE = RandomTestUtil.randomString(3800);
+
 	private static final String _PASSWORD = RandomTestUtil.randomString();
 
 	private static final String _PORTLET_ID_OAUTH2_ADMIN =
@@ -585,6 +608,9 @@ public class SecurityTest extends BaseClientTestCase {
 	private static final String _PORTLET_ID_OAUTH2_CONNECTED_APPLICATIONS =
 		"com_liferay_oauth2_provider_web_internal_portlet_" +
 			"OAuth2ConnectedApplicationsPortlet";
+
+	private static final Pattern _scopeInputPattern = Pattern.compile(
+		"name=\"scope\"\\s+type=\"hidden\"\\s+value=\"([^\"]*)\"");
 
 	private String _generatedExternalReferenceCode;
 	private long _oAuth2ApplicationId;
@@ -669,6 +695,11 @@ public class SecurityTest extends BaseClientTestCase {
 
 			createOAuth2Application(
 				companyId, company.getGuestUser(), _CLIENT_ID_DEFAULT_USER);
+
+			createOAuth2Application(
+				companyId, _user, _CLIENT_ID_LONG_SCOPE,
+				Collections.singletonList(GrantType.AUTHORIZATION_CODE),
+				Collections.singletonList(_LONG_SCOPE));
 
 			_createRegularUserOAuth2Application(company);
 
