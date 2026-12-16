@@ -5,8 +5,6 @@
 
 package com.liferay.portal.security.key.internal.secret;
 
-import aQute.bnd.annotation.metatype.Meta;
-
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.metatype.bnd.util.ConfigurableUtil;
@@ -22,10 +20,7 @@ import com.liferay.portal.kernel.settings.CompanyServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.ParameterMapSettingsLocator;
 import com.liferay.portal.kernel.settings.PortletInstanceSettingsLocator;
-import com.liferay.portal.kernel.settings.Settings;
-import com.liferay.portal.kernel.settings.SettingsLocatorHelper;
 import com.liferay.portal.kernel.settings.SystemSettingsLocator;
-import com.liferay.portal.kernel.settings.definition.ConfigurationPidMapping;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -94,17 +89,12 @@ public class SecretResolverImplTest {
 				).build()));
 
 		ReflectionTestUtil.setFieldValue(
-			_secretResolverImpl, "_groupLocalService", _groupLocalService);
-		ReflectionTestUtil.setFieldValue(
 			_secretResolverImpl, "_keyManagerProfileRegistry",
 			_keyManagerProfileRegistry);
 		ReflectionTestUtil.setFieldValue(
 			_secretResolverImpl, "_portalCache", _portalCache);
 		ReflectionTestUtil.setFieldValue(
 			_secretResolverImpl, "_secretManager", _secretManager);
-		ReflectionTestUtil.setFieldValue(
-			_secretResolverImpl, "_settingsLocatorHelper",
-			_settingsLocatorHelper);
 	}
 
 	@Test
@@ -146,7 +136,6 @@ public class SecretResolverImplTest {
 	public void testResolveWithSecretContext() throws Exception {
 		_testResolveWithSecretContext();
 		_testResolveWithSecretContextUnderAnotherCompany();
-		_testResolveWithSecretContextWhenConfigurationPidIsMapped();
 		_testResolveWithSecretContextWhenGroupIsStaged();
 		_testResolveWithSecretContextWhenGroupIsStagingGroup();
 		_testResolveWithSecretContextWhenPortletIsEmbedded();
@@ -218,19 +207,6 @@ public class SecretResolverImplTest {
 			_testStoreWithSecretContextWhenValueReferencesItsChain();
 			_testStoreWithSecretContextWhenValueReferencesSameContext();
 		}
-	}
-
-	@Meta.OCD(
-		id = "com.liferay.portal.security.key.internal.secret.SecretResolverImplTest"
-	)
-	public interface TestConfiguration {
-	}
-
-	@Meta.OCD(
-		id = "com.liferay.portal.security.key.internal.secret.SecretResolverImplTest"
-	)
-	@Settings.Config
-	public interface TestSettings {
 	}
 
 	private void _assertFIPSAuditEvent(
@@ -498,13 +474,23 @@ public class SecretResolverImplTest {
 		Mockito.verifyNoInteractions(_secretManager);
 	}
 
-	private Layout _mockLayout(long companyId, long groupId, long plid) {
+	private Layout _mockLayout(long companyId, long groupId, long plid)
+		throws Exception {
+
 		Layout layout = Mockito.mock(Layout.class);
+
+		Group group = _setUpGroup(companyId, groupId);
 
 		Mockito.when(
 			layout.getCompanyId()
 		).thenReturn(
 			companyId
+		);
+
+		Mockito.when(
+			layout.getGroup()
+		).thenReturn(
+			group
 		);
 
 		Mockito.when(
@@ -520,25 +506,6 @@ public class SecretResolverImplTest {
 		);
 
 		return layout;
-	}
-
-	private void _setUpConfigurationPidMapping(
-		Class<?> clazz, String configurationPid) {
-
-		ConfigurationPidMapping configurationPidMapping = Mockito.mock(
-			ConfigurationPidMapping.class);
-
-		Mockito.doReturn(
-			clazz
-		).when(
-			configurationPidMapping
-		).getConfigurationBeanClass();
-
-		Mockito.when(
-			_settingsLocatorHelper.getConfigurationPidMapping(configurationPid)
-		).thenReturn(
-			configurationPidMapping
-		);
 	}
 
 	private Group _setUpGroup(long companyId, long groupId) throws Exception {
@@ -924,40 +891,6 @@ public class SecretResolverImplTest {
 				).build()));
 	}
 
-	private void _testResolveWithSecretContextWhenConfigurationPidIsMapped()
-		throws Exception {
-
-		String configurationPid = RandomTestUtil.randomString();
-
-		_setUpConfigurationPidMapping(
-			TestConfiguration.class, configurationPid);
-
-		long companyId = RandomTestUtil.randomLong();
-		String key = RandomTestUtil.randomString();
-
-		SecretContext secretContext = SecretContextFactory.fromSettings(
-			key,
-			new CompanyServiceSettingsLocator(
-				companyId, RandomTestUtil.randomString(), configurationPid));
-
-		_assertResolve(
-			companyId,
-			StringBundler.concat(
-				"config/", SecretResolverImplTest.class.getName(), "/system/0/",
-				key),
-			CompanyConstants.SYSTEM, secretContext);
-
-		String identifier = StringBundler.concat(
-			"config/", configurationPid, "/system/0/", key);
-
-		_assertResolveFails(companyId, identifier, secretContext);
-
-		_setUpConfigurationPidMapping(TestSettings.class, configurationPid);
-
-		_assertResolve(
-			companyId, identifier, CompanyConstants.SYSTEM, secretContext);
-	}
-
 	private void _testResolveWithSecretContextWhenGroupIsStaged()
 		throws Exception {
 
@@ -991,7 +924,8 @@ public class SecretResolverImplTest {
 				StringPool.SLASH, key),
 			companyId,
 			SecretContextFactory.fromSettings(
-				key, new GroupServiceSettingsLocator(groupId, settingsId)));
+				_groupLocalService,
+				new GroupServiceSettingsLocator(groupId, settingsId), key));
 	}
 
 	private void _testResolveWithSecretContextWhenGroupIsStagingGroup()
@@ -1020,7 +954,8 @@ public class SecretResolverImplTest {
 		String settingsId = RandomTestUtil.randomString();
 
 		SecretContext secretContext = SecretContextFactory.fromSettings(
-			key, new GroupServiceSettingsLocator(groupId, settingsId));
+			_groupLocalService,
+			new GroupServiceSettingsLocator(groupId, settingsId), key);
 
 		_assertResolveFails(
 			companyId,
@@ -1041,8 +976,6 @@ public class SecretResolverImplTest {
 
 		long companyId = RandomTestUtil.randomLong();
 		long groupId = RandomTestUtil.randomLong();
-
-		_setUpGroup(companyId, groupId);
 
 		Layout layout = _mockLayout(
 			companyId, groupId, RandomTestUtil.randomLong());
@@ -1077,17 +1010,13 @@ public class SecretResolverImplTest {
 	private void _testResolveWithSecretContextWhenPortletIsUserPortlet()
 		throws Exception {
 
-		long companyId = RandomTestUtil.randomLong();
-		long groupId = RandomTestUtil.randomLong();
-
-		_setUpGroup(companyId, groupId);
-
 		long userId = RandomTestUtil.randomLong();
 
 		String portletId = PortletIdCodec.encode(
 			RandomTestUtil.randomString(), userId,
 			RandomTestUtil.randomString());
 
+		long companyId = RandomTestUtil.randomLong();
 		String key = RandomTestUtil.randomString();
 		long plid = RandomTestUtil.randomLong();
 
@@ -1100,7 +1029,8 @@ public class SecretResolverImplTest {
 			SecretContextFactory.fromSettings(
 				key,
 				new PortletInstanceSettingsLocator(
-					_mockLayout(companyId, groupId, plid), portletId)));
+					_mockLayout(companyId, RandomTestUtil.randomLong(), plid),
+					portletId)));
 	}
 
 	private void _testResolveWithSecretContextWhenSecretContextIsPortalPreferences()
@@ -1138,9 +1068,10 @@ public class SecretResolverImplTest {
 		String settingsId = RandomTestUtil.randomString();
 
 		SecretContext secretContext = SecretContextFactory.fromSettings(
-			key,
+			_groupLocalService,
 			new GroupServiceSettingsLocator(
-				groupId, settingsId, configurationPid));
+				groupId, settingsId, configurationPid),
+			key);
 
 		_assertResolve(
 			companyId,
@@ -1184,17 +1115,14 @@ public class SecretResolverImplTest {
 	private void _testResolveWithSecretContextWhenSettingsLocatorIsPortletInstance()
 		throws Exception {
 
-		long companyId = RandomTestUtil.randomLong();
-		long groupId = RandomTestUtil.randomLong();
-
-		_setUpGroup(companyId, groupId);
-
 		String portletName = RandomTestUtil.randomString();
 
 		String portletId = PortletIdCodec.encode(
 			portletName, RandomTestUtil.randomString());
 
+		long companyId = RandomTestUtil.randomLong();
 		String configurationPid = RandomTestUtil.randomString();
+		long groupId = RandomTestUtil.randomLong();
 		String key = RandomTestUtil.randomString();
 		long plid = RandomTestUtil.randomLong();
 
@@ -1543,7 +1471,8 @@ public class SecretResolverImplTest {
 				"preference/", settingsId, "/group/", groupId, StringPool.SLASH,
 				key),
 			SecretContextFactory.fromSettings(
-				key, new GroupServiceSettingsLocator(groupId, settingsId)));
+				_groupLocalService,
+				new GroupServiceSettingsLocator(groupId, settingsId), key));
 
 		String portletId = PortletIdCodec.encode(
 			RandomTestUtil.randomString(), RandomTestUtil.randomString());
@@ -1750,8 +1679,5 @@ public class SecretResolverImplTest {
 
 	private final SecretResolverImpl _secretResolverImpl =
 		new SecretResolverImpl();
-
-	@Mock
-	private SettingsLocatorHelper _settingsLocatorHelper;
 
 }

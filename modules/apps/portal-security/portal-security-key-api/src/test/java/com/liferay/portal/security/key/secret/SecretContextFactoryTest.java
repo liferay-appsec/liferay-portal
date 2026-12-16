@@ -105,6 +105,10 @@ public class SecretContextFactoryTest {
 		Assert.assertThrows(
 			IllegalArgumentException.class,
 			() -> SecretContextFactory.fromSettings(
+				key, groupServiceSettingsLocator));
+		Assert.assertThrows(
+			IllegalArgumentException.class,
+			() -> SecretContextFactory.fromSettings(
 				null, groupServiceSettingsLocator, key));
 	}
 

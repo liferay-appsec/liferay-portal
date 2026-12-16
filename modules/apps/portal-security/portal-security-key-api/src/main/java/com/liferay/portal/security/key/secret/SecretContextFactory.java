@@ -76,6 +76,12 @@ public class SecretContextFactory {
 			throw new IllegalArgumentException("Settings locator is null");
 		}
 
+		if (settingsLocator instanceof GroupServiceSettingsLocator) {
+			throw new IllegalArgumentException(
+				"Group service settings locator requires a group local " +
+					"service");
+		}
+
 		return new SettingsSecretContext(null, key, settingsLocator);
 	}
 

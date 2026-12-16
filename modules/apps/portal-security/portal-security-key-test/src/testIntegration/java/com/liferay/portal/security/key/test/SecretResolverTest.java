@@ -296,9 +296,10 @@ public class SecretResolverTest {
 				keyReferenceString));
 
 		SecretContext secretContext = SecretContextFactory.fromSettings(
-			key,
+			_groupLocalService,
 			new GroupServiceSettingsLocator(
-				_group.getGroupId(), RandomTestUtil.randomString()));
+				_group.getGroupId(), RandomTestUtil.randomString()),
+			key);
 
 		Assert.assertThrows(
 			SecretException.class,
