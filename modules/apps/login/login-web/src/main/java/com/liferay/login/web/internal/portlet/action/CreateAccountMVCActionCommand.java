@@ -282,9 +282,17 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 						user.getEmailAddress());
 				}
 
-				sendRedirect(
-					actionRequest, actionResponse, themeDisplay, user,
-					user.getPasswordUnencrypted());
+				String redirect = _portal.escapeRedirect(
+					ParamUtil.getString(actionRequest, "redirect"));
+
+				if (Validator.isNotNull(redirect)) {
+					actionResponse.sendRedirect(redirect);
+				}
+				else {
+					sendRedirect(
+						actionRequest, actionResponse, themeDisplay, user,
+						null);
+				}
 
 				_sendCompanySecurityStrangersURLRedirect(
 					actionRequest, actionResponse, themeDisplay);
