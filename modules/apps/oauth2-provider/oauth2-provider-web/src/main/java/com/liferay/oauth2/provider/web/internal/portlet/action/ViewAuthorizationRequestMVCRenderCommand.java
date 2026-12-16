@@ -6,6 +6,7 @@
 package com.liferay.oauth2.provider.web.internal.portlet.action;
 
 import com.liferay.document.library.helper.DLURLHelper;
+import com.liferay.oauth2.provider.constants.OAuth2AuthorizationWebKeys;
 import com.liferay.oauth2.provider.exception.NoSuchOAuth2ApplicationException;
 import com.liferay.oauth2.provider.model.OAuth2Application;
 import com.liferay.oauth2.provider.model.OAuth2ApplicationScopeAliases;
@@ -193,7 +194,7 @@ public class ViewAuthorizationRequestMVCRenderCommand
 			HttpSession httpSession = httpServletRequest.getSession();
 
 			String scope = (String)httpSession.getAttribute(
-				"oauth2_scope_" +
+				OAuth2AuthorizationWebKeys.OAUTH2_SCOPE +
 					oAuth2Parameters.get("session_authenticity_token"));
 
 			if (scope != null) {

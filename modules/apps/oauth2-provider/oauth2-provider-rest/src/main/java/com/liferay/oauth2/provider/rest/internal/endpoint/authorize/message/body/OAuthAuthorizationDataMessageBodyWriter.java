@@ -5,6 +5,7 @@
 
 package com.liferay.oauth2.provider.rest.internal.endpoint.authorize.message.body;
 
+import com.liferay.oauth2.provider.constants.OAuth2AuthorizationWebKeys;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.PropsKeys;
@@ -117,7 +118,8 @@ public class OAuthAuthorizationDataMessageBodyWriter
 			HttpSession httpSession = httpServletRequest.getSession();
 
 			httpSession.setAttribute(
-				"oauth2_scope_" + oAuthAuthorizationData.getAuthenticityToken(),
+				OAuth2AuthorizationWebKeys.OAUTH2_SCOPE +
+					oAuthAuthorizationData.getAuthenticityToken(),
 				oAuthAuthorizationData.getProposedScope());
 		}
 
