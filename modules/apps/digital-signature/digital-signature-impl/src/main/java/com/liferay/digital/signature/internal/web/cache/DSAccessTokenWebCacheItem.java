@@ -12,6 +12,8 @@ import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.Http;
@@ -21,6 +23,7 @@ import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.webcache.WebCacheItem;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
+import com.liferay.portal.security.key.secret.SecretContext;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolverUtil;
 
@@ -40,7 +43,8 @@ public class DSAccessTokenWebCacheItem implements WebCacheItem {
 
 	public static JSONObject get(
 		String accountURL, String apiUsername, long companyId,
-		String environment, String integrationKey, String rsaPrivateKey,
+		String environment, GroupLocalService groupLocalService,
+		String integrationKey, String rsaPrivateKey,
 		SettingsLocator settingsLocator) {
 
 		return (JSONObject)WebCachePoolUtil.get(
@@ -50,13 +54,15 @@ public class DSAccessTokenWebCacheItem implements WebCacheItem {
 				apiUsername, StringPool.POUND, environment, StringPool.POUND,
 				integrationKey, StringPool.POUND, rsaPrivateKey),
 			new DSAccessTokenWebCacheItem(
-				accountURL, apiUsername, companyId, environment, integrationKey,
-				rsaPrivateKey, settingsLocator));
+				accountURL, apiUsername, companyId, environment,
+				groupLocalService, integrationKey, rsaPrivateKey,
+				settingsLocator));
 	}
 
 	public DSAccessTokenWebCacheItem(
 		String accountURL, String apiUsername, long companyId,
-		String environment, String integrationKey, String rsaPrivateKey,
+		String environment, GroupLocalService groupLocalService,
+		String integrationKey, String rsaPrivateKey,
 		SettingsLocator settingsLocator) {
 
 		_accountURL = accountURL;
@@ -65,8 +71,8 @@ public class DSAccessTokenWebCacheItem implements WebCacheItem {
 
 		_integrationKey = SecretResolverUtil.resolve(
 			companyId,
-			SecretContextFactory.fromSettings(
-				"integrationKey", settingsLocator),
+			_buildSecretContext(
+				groupLocalService, "integrationKey", settingsLocator),
 			integrationKey);
 
 		if (rsaPrivateKey == null) {
@@ -76,8 +82,8 @@ public class DSAccessTokenWebCacheItem implements WebCacheItem {
 			String pem = _getPEM(
 				SecretResolverUtil.resolve(
 					companyId,
-					SecretContextFactory.fromSettings(
-						"rsaPrivateKey", settingsLocator),
+					_buildSecretContext(
+						groupLocalService, "rsaPrivateKey", settingsLocator),
 					rsaPrivateKey));
 
 			_rsaPrivateKeyBytes = pem.getBytes();
@@ -119,6 +125,20 @@ public class DSAccessTokenWebCacheItem implements WebCacheItem {
 	@Override
 	public long getRefreshTime() {
 		return _REFRESH_TIME;
+	}
+
+	private SecretContext _buildSecretContext(
+		GroupLocalService groupLocalService, String key,
+		SettingsLocator settingsLocator) {
+
+		if (settingsLocator instanceof
+				GroupServiceSettingsLocator groupServiceSettingsLocator) {
+
+			return SecretContextFactory.fromSettings(
+				groupLocalService, groupServiceSettingsLocator, key);
+		}
+
+		return SecretContextFactory.fromSettings(key, settingsLocator);
 	}
 
 	private String _encode(byte[] bytes) {

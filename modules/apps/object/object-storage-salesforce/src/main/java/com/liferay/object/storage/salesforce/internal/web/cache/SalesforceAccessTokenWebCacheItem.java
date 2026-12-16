@@ -12,6 +12,8 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.Http;
@@ -19,6 +21,7 @@ import com.liferay.portal.kernel.util.HttpUtil;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.webcache.WebCacheItem;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
+import com.liferay.portal.security.key.secret.SecretContext;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolverUtil;
 
@@ -32,7 +35,8 @@ import java.util.Objects;
 public class SalesforceAccessTokenWebCacheItem implements WebCacheItem {
 
 	public static JSONObject get(
-		long companyId, SalesforceConfiguration salesforceConfiguration,
+		long companyId, GroupLocalService groupLocalService,
+		SalesforceConfiguration salesforceConfiguration,
 		SettingsLocator settingsLocator) {
 
 		return (JSONObject)WebCachePoolUtil.get(
@@ -45,23 +49,25 @@ public class SalesforceAccessTokenWebCacheItem implements WebCacheItem {
 				salesforceConfiguration.password(), StringPool.POUND,
 				salesforceConfiguration.username()),
 			new SalesforceAccessTokenWebCacheItem(
-				companyId, salesforceConfiguration, settingsLocator));
+				companyId, groupLocalService, salesforceConfiguration,
+				settingsLocator));
 	}
 
 	public SalesforceAccessTokenWebCacheItem(
-		long companyId, SalesforceConfiguration salesforceConfiguration,
+		long companyId, GroupLocalService groupLocalService,
+		SalesforceConfiguration salesforceConfiguration,
 		SettingsLocator settingsLocator) {
 
 		_salesforceConfiguration = salesforceConfiguration;
 
 		_consumerSecret = SecretResolverUtil.resolve(
 			companyId,
-			SecretContextFactory.fromSettings(
-				"consumerSecret", settingsLocator),
+			_buildSecretContext(
+				groupLocalService, "consumerSecret", settingsLocator),
 			salesforceConfiguration.consumerSecret());
 		_password = SecretResolverUtil.resolve(
 			companyId,
-			SecretContextFactory.fromSettings("password", settingsLocator),
+			_buildSecretContext(groupLocalService, "password", settingsLocator),
 			salesforceConfiguration.password());
 	}
 
@@ -145,6 +151,20 @@ public class SalesforceAccessTokenWebCacheItem implements WebCacheItem {
 	@Override
 	public long getRefreshTime() {
 		return _REFRESH_TIME;
+	}
+
+	private SecretContext _buildSecretContext(
+		GroupLocalService groupLocalService, String key,
+		SettingsLocator settingsLocator) {
+
+		if (settingsLocator instanceof
+				GroupServiceSettingsLocator groupServiceSettingsLocator) {
+
+			return SecretContextFactory.fromSettings(
+				groupLocalService, groupServiceSettingsLocator, key);
+		}
+
+		return SecretContextFactory.fromSettings(key, settingsLocator);
 	}
 
 	private static final long _REFRESH_TIME = Time.MINUTE * 45;

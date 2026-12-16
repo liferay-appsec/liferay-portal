@@ -17,11 +17,15 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
 import com.liferay.portal.kernel.portlet.LiferayWindowState;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.servlet.taglib.BaseJSPDynamicInclude;
 import com.liferay.portal.kernel.servlet.taglib.DynamicInclude;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
+import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.security.key.secret.SecretContext;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolver;
 
@@ -149,15 +153,29 @@ public class ClickToChatBottomJSPDynamicInclude extends BaseJSPDynamicInclude {
 		httpServletRequest.setAttribute(
 			ClickToChatWebKeys.CLICK_TO_CHAT_CHAT_PROVIDER_KEY_ID,
 			clickToChatConfiguration.chatProviderKeyId());
+
+		SecretContext secretContext = null;
+
+		SettingsLocator settingsLocator =
+			ClickToChatConfigurationUtil.getSettingsLocator(
+				themeDisplay.getCompanyId(), themeDisplay.getSiteGroupId());
+
+		if (settingsLocator instanceof
+				GroupServiceSettingsLocator groupServiceSettingsLocator) {
+
+			secretContext = SecretContextFactory.fromSettings(
+				_groupLocalService, groupServiceSettingsLocator,
+				"chatProviderSecretKey");
+		}
+		else {
+			secretContext = SecretContextFactory.fromSettings(
+				"chatProviderSecretKey", settingsLocator);
+		}
+
 		httpServletRequest.setAttribute(
 			ClickToChatWebKeys.CLICK_TO_CHAT_CHAT_PROVIDER_SECRET_KEY,
 			_secretResolver.resolve(
-				themeDisplay.getCompanyId(),
-				SecretContextFactory.fromSettings(
-					"chatProviderSecretKey",
-					ClickToChatConfigurationUtil.getSettingsLocator(
-						themeDisplay.getCompanyId(),
-						themeDisplay.getSiteGroupId())),
+				themeDisplay.getCompanyId(), secretContext,
 				clickToChatConfiguration.chatProviderSecretKey()));
 
 		super.include(httpServletRequest, httpServletResponse, key);
@@ -178,6 +196,9 @@ public class ClickToChatBottomJSPDynamicInclude extends BaseJSPDynamicInclude {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private SecretResolver _secretResolver;

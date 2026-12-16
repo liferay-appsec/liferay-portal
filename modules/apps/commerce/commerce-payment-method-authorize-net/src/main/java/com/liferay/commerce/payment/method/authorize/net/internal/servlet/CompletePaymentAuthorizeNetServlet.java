@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.servlet.PortalSessionThreadLocal;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -122,11 +123,12 @@ public class CompletePaymentAuthorizeNetServlet extends HttpServlet {
 						_secretResolver.resolve(
 							_portal.getCompanyId(httpServletRequest),
 							SecretContextFactory.fromSettings(
-								"signatureKey",
+								_groupLocalService,
 								new GroupServiceSettingsLocator(
 									commerceOrder.getGroupId(),
 									AuthorizeNetCommercePaymentMethodConstants.
-										SERVICE_NAME)),
+										SERVICE_NAME),
+								"signatureKey"),
 							authorizeNetGroupServiceConfiguration.
 								signatureKey()))) {
 
@@ -245,11 +247,12 @@ public class CompletePaymentAuthorizeNetServlet extends HttpServlet {
 			String signatureKey = _secretResolver.resolve(
 				_portal.getCompanyId(httpServletRequest),
 				SecretContextFactory.fromSettings(
-					"signatureKey",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						commerceOrder.getGroupId(),
 						AuthorizeNetCommercePaymentMethodConstants.
-							SERVICE_NAME)),
+							SERVICE_NAME),
+					"signatureKey"),
 				authorizeNetGroupServiceConfiguration.signatureKey());
 
 			if (Validator.isNull(signatureKey)) {
@@ -391,6 +394,9 @@ public class CompletePaymentAuthorizeNetServlet extends HttpServlet {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private JSONFactory _jsonFactory;

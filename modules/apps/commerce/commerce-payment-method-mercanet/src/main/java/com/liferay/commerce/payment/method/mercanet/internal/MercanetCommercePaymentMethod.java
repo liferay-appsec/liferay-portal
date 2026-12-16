@@ -22,6 +22,7 @@ import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.language.Language;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.MapUtil;
@@ -212,10 +213,11 @@ public class MercanetCommercePaymentMethod implements CommercePaymentMethod {
 			_secretResolver.resolve(
 				commerceOrder.getCompanyId(),
 				SecretContextFactory.fromSettings(
-					"secretKey",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						commerceOrder.getGroupId(),
-						MercanetCommercePaymentMethodConstants.SERVICE_NAME)),
+						MercanetCommercePaymentMethodConstants.SERVICE_NAME),
+					"secretKey"),
 				mercanetGroupServiceConfiguration.secretKey()));
 
 		InitializationResponse initializationResponse =
@@ -323,6 +325,9 @@ public class MercanetCommercePaymentMethod implements CommercePaymentMethod {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private Language _language;

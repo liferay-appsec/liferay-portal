@@ -31,6 +31,7 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Country;
 import com.liferay.portal.kernel.model.Region;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.ResourceBundleUtil;
@@ -1034,11 +1035,12 @@ public class PayPalCommercePaymentMethod implements CommercePaymentMethod {
 			_secretResolver.resolve(
 				companyId,
 				SecretContextFactory.fromSettings(
-					"clientSecret",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						groupId,
 						PayPalCommercePaymentMethodConstants.
-							COMMERCE_PAYMENT_ENGINE_SERVICE_NAME)),
+							COMMERCE_PAYMENT_ENGINE_SERVICE_NAME),
+					"clientSecret"),
 				payPalGroupServiceConfiguration.clientSecret()),
 			payPalGroupServiceConfiguration.mode());
 	}
@@ -1174,11 +1176,12 @@ public class PayPalCommercePaymentMethod implements CommercePaymentMethod {
 		String clientSecret = _secretResolver.resolve(
 			commerceOrder.getCompanyId(),
 			SecretContextFactory.fromSettings(
-				"clientSecret",
+				_groupLocalService,
 				new GroupServiceSettingsLocator(
 					commerceOrder.getGroupId(),
 					PayPalCommercePaymentMethodConstants.
-						COMMERCE_PAYMENT_ENGINE_SERVICE_NAME)),
+						COMMERCE_PAYMENT_ENGINE_SERVICE_NAME),
+				"clientSecret"),
 			payPalGroupServiceConfiguration.clientSecret());
 
 		PayPalEnvironment payPalEnvironment = new PayPalEnvironment.Sandbox(
@@ -1373,6 +1376,9 @@ public class PayPalCommercePaymentMethod implements CommercePaymentMethod {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private Language _language;

@@ -12,6 +12,8 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.Http;
@@ -19,6 +21,7 @@ import com.liferay.portal.kernel.util.HttpUtil;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.webcache.WebCacheItem;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
+import com.liferay.portal.security.key.secret.SecretContext;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolverUtil;
 
@@ -30,7 +33,8 @@ import java.net.HttpURLConnection;
 public class SugarCRMAccessTokenWebCacheItem implements WebCacheItem {
 
 	public static JSONObject get(
-		long companyId, SettingsLocator settingsLocator,
+		long companyId, GroupLocalService groupLocalService,
+		SettingsLocator settingsLocator,
 		SugarCRMConfiguration sugarCRMConfiguration) {
 
 		return (JSONObject)WebCachePoolUtil.get(
@@ -44,19 +48,32 @@ public class SugarCRMAccessTokenWebCacheItem implements WebCacheItem {
 				sugarCRMConfiguration.password(), StringPool.POUND,
 				sugarCRMConfiguration.username()),
 			new SugarCRMAccessTokenWebCacheItem(
-				companyId, settingsLocator, sugarCRMConfiguration));
+				companyId, groupLocalService, settingsLocator,
+				sugarCRMConfiguration));
 	}
 
 	public SugarCRMAccessTokenWebCacheItem(
-		long companyId, SettingsLocator settingsLocator,
+		long companyId, GroupLocalService groupLocalService,
+		SettingsLocator settingsLocator,
 		SugarCRMConfiguration sugarCRMConfiguration) {
 
 		_sugarCRMConfiguration = sugarCRMConfiguration;
 
+		SecretContext secretContext = null;
+
+		if (settingsLocator instanceof
+				GroupServiceSettingsLocator groupServiceSettingsLocator) {
+
+			secretContext = SecretContextFactory.fromSettings(
+				groupLocalService, groupServiceSettingsLocator, "password");
+		}
+		else {
+			secretContext = SecretContextFactory.fromSettings(
+				"password", settingsLocator);
+		}
+
 		_password = SecretResolverUtil.resolve(
-			companyId,
-			SecretContextFactory.fromSettings("password", settingsLocator),
-			sugarCRMConfiguration.password());
+			companyId, secretContext, sugarCRMConfiguration.password());
 	}
 
 	@Override

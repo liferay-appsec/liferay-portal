@@ -12,12 +12,15 @@ import com.liferay.digital.signature.model.DSRequest;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.portlet.url.builder.PortletURLBuilder;
 import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
+import com.liferay.portal.kernel.settings.SettingsLocator;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.security.key.secret.SecretContext;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolverUtil;
 
@@ -104,14 +107,31 @@ public class SignDSRequestDisplayContext {
 			"containerId", _renderResponse.getNamespace() + "signContainer"
 		).put(
 			"integrationKey",
-			() -> SecretResolverUtil.resolve(
-				_themeDisplay.getCompanyId(),
-				SecretContextFactory.fromSettings(
-					"integrationKey",
+			() -> {
+				SecretContext secretContext = null;
+
+				SettingsLocator settingsLocator =
 					DigitalSignatureConfigurationUtil.getSettingsLocator(
 						_themeDisplay.getCompanyId(),
-						_dsRequest.getSiteGroupId())),
-				_digitalSignatureConfiguration.integrationKey())
+						_dsRequest.getSiteGroupId());
+
+				if (settingsLocator instanceof
+						GroupServiceSettingsLocator
+							groupServiceSettingsLocator) {
+
+					secretContext = SecretContextFactory.fromSettings(
+						_groupLocalService, groupServiceSettingsLocator,
+						"integrationKey");
+				}
+				else {
+					secretContext = SecretContextFactory.fromSettings(
+						"integrationKey", settingsLocator);
+				}
+
+				return SecretResolverUtil.resolve(
+					_themeDisplay.getCompanyId(), secretContext,
+					_digitalSignatureConfiguration.integrationKey());
+			}
 		).put(
 			"jsURL",
 			DigitalSignatureConstants.getJSURL(

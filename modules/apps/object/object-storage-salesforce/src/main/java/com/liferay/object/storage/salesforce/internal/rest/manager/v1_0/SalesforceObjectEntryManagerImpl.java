@@ -499,7 +499,7 @@ public class SalesforceObjectEntryManagerImpl
 				while (retry < 3) {
 					JSONObject jSONObject =
 						SalesforceAccessTokenWebCacheItem.get(
-							companyId,
+							companyId, groupLocalService,
 							_getSalesforceConfiguration(companyId, groupId),
 							_getSettingsLocator(companyId, groupId));
 

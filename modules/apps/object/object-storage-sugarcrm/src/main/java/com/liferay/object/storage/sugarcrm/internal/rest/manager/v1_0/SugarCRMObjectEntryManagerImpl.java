@@ -365,7 +365,8 @@ public class SugarCRMObjectEntryManagerImpl
 			@Override
 			public JSONObject getAccessToken(long companyId, long groupId) {
 				JSONObject jSONObject = SugarCRMAccessTokenWebCacheItem.get(
-					companyId, _getSettingsLocator(companyId, groupId),
+					companyId, groupLocalService,
+					_getSettingsLocator(companyId, groupId),
 					_getSugarCRMConfiguration(companyId, groupId));
 
 				if (jSONObject == null) {

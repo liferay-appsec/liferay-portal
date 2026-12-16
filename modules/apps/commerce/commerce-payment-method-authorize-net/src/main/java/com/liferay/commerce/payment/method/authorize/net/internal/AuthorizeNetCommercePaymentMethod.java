@@ -32,6 +32,7 @@ import com.liferay.portal.kernel.model.Region;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.FullNameGenerator;
 import com.liferay.portal.kernel.security.auth.FullNameGeneratorFactory;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.Portal;
@@ -185,11 +186,12 @@ public class AuthorizeNetCommercePaymentMethod
 			_secretResolver.resolve(
 				commerceOrder.getCompanyId(),
 				SecretContextFactory.fromSettings(
-					"transactionKey",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						commerceOrder.getGroupId(),
 						AuthorizeNetCommercePaymentMethodConstants.
-							SERVICE_NAME)),
+							SERVICE_NAME),
+					"transactionKey"),
 				authorizeNetGroupServiceConfiguration.transactionKey()));
 
 		ApiOperationBase.setMerchantAuthentication(merchantAuthenticationType);
@@ -565,6 +567,9 @@ public class AuthorizeNetCommercePaymentMethod
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private JSONFactory _jsonFactory;

@@ -21,6 +21,7 @@ import com.liferay.portal.configuration.module.configuration.ConfigurationProvid
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.servlet.PortalSessionThreadLocal;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -234,10 +235,11 @@ public class MercanetServlet extends HttpServlet {
 			_secretResolver.resolve(
 				_portal.getCompanyId(httpServletRequest),
 				SecretContextFactory.fromSettings(
-					"secretKey",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						commerceOrder.getGroupId(),
-						MercanetCommercePaymentMethodConstants.SERVICE_NAME)),
+						MercanetCommercePaymentMethodConstants.SERVICE_NAME),
+					"secretKey"),
 				mercanetGroupServiceConfiguration.secretKey()));
 
 		PaypageResponse paypageResponse = paypageClient.decodeResponse(
@@ -307,6 +309,9 @@ public class MercanetServlet extends HttpServlet {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private Portal _portal;

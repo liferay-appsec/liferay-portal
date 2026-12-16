@@ -13,6 +13,7 @@ import com.liferay.portal.configuration.module.configuration.ConfigurationProvid
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
 import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.security.key.secret.SecretContextFactory;
 import com.liferay.portal.security.key.secret.SecretResolver;
@@ -43,13 +44,14 @@ public class LayoutReportsGooglePageSpeedConfigurationProvider {
 		return _secretResolver.resolve(
 			CompanyThreadLocal.getCompanyId(),
 			SecretContextFactory.fromSettings(
-				"apiKey",
+				_groupLocalService,
 				new GroupServiceSettingsLocator(
 					group.getCompanyId(), group.getGroupId(),
 					LayoutReportsGooglePageSpeedGroupConfiguration.class.
 						getName(),
 					LayoutReportsGooglePageSpeedGroupConfiguration.class.
-						getName())),
+						getName()),
+				"apiKey"),
 			layoutReportsGooglePageSpeedGroupConfiguration.apiKey());
 	}
 
@@ -112,6 +114,9 @@ public class LayoutReportsGooglePageSpeedConfigurationProvider {
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	private volatile LayoutReportsGooglePageSpeedConfiguration
 		_layoutReportsGooglePageSpeedConfiguration;

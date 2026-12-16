@@ -33,6 +33,7 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Country;
 import com.liferay.portal.kernel.model.Region;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -704,11 +705,12 @@ public class PayPalCommercePaymentIntegration
 		String clientSecret = _secretResolver.resolve(
 			commercePaymentEntry.getCompanyId(),
 			SecretContextFactory.fromSettings(
-				"clientSecret",
+				_groupLocalService,
 				new GroupServiceSettingsLocator(
 					commerceChannel.getGroupId(),
 					PayPalCommercePaymentMethodConstants.
-						COMMERCE_PAYMENT_INTEGRATION_SERVICE_NAME)),
+						COMMERCE_PAYMENT_INTEGRATION_SERVICE_NAME),
+				"clientSecret"),
 			payPalGroupServiceConfiguration.clientSecret());
 
 		if (Objects.equals(
@@ -832,6 +834,9 @@ public class PayPalCommercePaymentIntegration
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private Language _language;

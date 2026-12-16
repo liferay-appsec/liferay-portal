@@ -18,6 +18,7 @@ import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.servlet.HttpHeaders;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.Http;
@@ -89,7 +90,7 @@ public class DSHttp {
 			DigitalSignatureConstants.getAccountURL(
 				digitalSignatureConfiguration.environment()),
 			digitalSignatureConfiguration.apiUsername(), companyId,
-			digitalSignatureConfiguration.environment(),
+			digitalSignatureConfiguration.environment(), _groupLocalService,
 			digitalSignatureConfiguration.integrationKey(),
 			digitalSignatureConfiguration.rsaPrivateKey(),
 			DigitalSignatureConfigurationUtil.getSettingsLocator(
@@ -200,6 +201,9 @@ public class DSHttp {
 	private static final int _MINIMUM_TIMEOUT = 20000;
 
 	private static final Log _log = LogFactoryUtil.getLog(DSHttp.class);
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private Http _http;

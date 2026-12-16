@@ -8,8 +8,10 @@ package com.liferay.object.storage.sugarcrm.internal.web.cache;
 import com.liferay.object.storage.sugarcrm.configuration.SugarCRMConfiguration;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.module.service.Snapshot;
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.CompanyServiceSettingsLocator;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
-import com.liferay.portal.kernel.settings.SystemSettingsLocator;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
@@ -86,28 +88,37 @@ public class SugarCRMAccessTokenWebCacheItemTest {
 				);
 
 				long companyId = RandomTestUtil.randomLong();
-				SettingsLocator settingsLocator = new SystemSettingsLocator(
-					RandomTestUtil.randomString());
+				GroupLocalService groupLocalService = Mockito.mock(
+					GroupLocalService.class);
+
+				CompanyServiceSettingsLocator companyServiceSettingsLocator =
+					new CompanyServiceSettingsLocator(
+						companyId, RandomTestUtil.randomString());
 
 				Assert.assertSame(
 					jsonObject,
 					SugarCRMAccessTokenWebCacheItem.get(
-						companyId, settingsLocator, sugarCRMConfiguration));
+						companyId, groupLocalService,
+						companyServiceSettingsLocator, sugarCRMConfiguration));
 
-				Mockito.verify(
-					secretResolver
-				).resolve(
-					Mockito.eq(companyId),
-					Mockito.argThat(
-						(SecretContext secretContext) ->
-							(secretContext instanceof
-								SettingsSecretContext settingsSecretContext) &&
-							Objects.equals(
-								settingsSecretContext.getKey(), "password") &&
-							(settingsSecretContext.getSettingsLocator() ==
-								settingsLocator)),
-					Mockito.eq(password)
-				);
+				_verifyResolve(
+					companyId, null, secretResolver,
+					companyServiceSettingsLocator, password);
+
+				GroupServiceSettingsLocator groupServiceSettingsLocator =
+					new GroupServiceSettingsLocator(
+						RandomTestUtil.randomLong(),
+						RandomTestUtil.randomString());
+
+				Assert.assertSame(
+					jsonObject,
+					SugarCRMAccessTokenWebCacheItem.get(
+						companyId, groupLocalService,
+						groupServiceSettingsLocator, sugarCRMConfiguration));
+
+				_verifyResolve(
+					companyId, groupLocalService, secretResolver,
+					groupServiceSettingsLocator, password);
 
 				Mockito.when(
 					secretResolver.resolve(
@@ -124,11 +135,35 @@ public class SugarCRMAccessTokenWebCacheItemTest {
 				Assert.assertThrows(
 					SecretException.class,
 					() -> SugarCRMAccessTokenWebCacheItem.get(
-						companyId, settingsLocator, sugarCRMConfiguration));
+						companyId, groupLocalService,
+						groupServiceSettingsLocator, sugarCRMConfiguration));
 
 				webCachePoolUtilMockedStatic.verifyNoInteractions();
 			}
 		}
+	}
+
+	private void _verifyResolve(
+		long companyId, GroupLocalService groupLocalService,
+		SecretResolver secretResolver, SettingsLocator settingsLocator,
+		String value) {
+
+		Mockito.verify(
+			secretResolver
+		).resolve(
+			Mockito.eq(companyId),
+			Mockito.argThat(
+				(SecretContext secretContext) ->
+					(secretContext instanceof
+						SettingsSecretContext settingsSecretContext) &&
+					(settingsSecretContext.getGroupLocalService() ==
+						groupLocalService) &&
+					Objects.equals(
+						settingsSecretContext.getKey(), "password") &&
+					(settingsSecretContext.getSettingsLocator() ==
+						settingsLocator)),
+			Mockito.eq(value)
+		);
 	}
 
 }

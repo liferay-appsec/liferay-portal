@@ -20,6 +20,7 @@ import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.Portal;
@@ -73,6 +74,9 @@ public class CompletePaymentAuthorizeNetServletTest {
 		ReflectionTestUtil.setFieldValue(
 			_completePaymentAuthorizeNetServlet, "_configurationProvider",
 			_configurationProvider);
+		ReflectionTestUtil.setFieldValue(
+			_completePaymentAuthorizeNetServlet, "_groupLocalService",
+			_groupLocalService);
 		ReflectionTestUtil.setFieldValue(
 			_completePaymentAuthorizeNetServlet, "_jsonFactory", _jsonFactory);
 		ReflectionTestUtil.setFieldValue(
@@ -589,6 +593,8 @@ public class CompletePaymentAuthorizeNetServletTest {
 			new CompletePaymentAuthorizeNetServlet();
 	private final ConfigurationProvider _configurationProvider = Mockito.mock(
 		ConfigurationProvider.class);
+	private final GroupLocalService _groupLocalService = Mockito.mock(
+		GroupLocalService.class);
 	private final JSONFactory _jsonFactory = new JSONFactoryImpl();
 	private final Portal _portal = Mockito.mock(Portal.class);
 

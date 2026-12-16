@@ -99,11 +99,12 @@ public class AICreatorOpenAIConfigurationManagerImpl
 		return _secretResolver.resolve(
 			group.getCompanyId(),
 			SecretContextFactory.fromSettings(
-				"apiKey",
+				_groupLocalService,
 				new GroupServiceSettingsLocator(
 					group.getCompanyId(), groupId,
 					AICreatorOpenAIGroupConfiguration.class.getName(),
-					AICreatorOpenAIGroupConfiguration.class.getName())),
+					AICreatorOpenAIGroupConfiguration.class.getName()),
+				"apiKey"),
 			aiCreatorOpenAIGroupConfiguration.apiKey());
 	}
 
@@ -121,11 +122,12 @@ public class AICreatorOpenAIConfigurationManagerImpl
 			return _secretResolver.resolve(
 				companyId,
 				SecretContextFactory.fromSettings(
-					"apiKey",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						companyId, groupId,
 						AICreatorOpenAIGroupConfiguration.class.getName(),
-						AICreatorOpenAIGroupConfiguration.class.getName())),
+						AICreatorOpenAIGroupConfiguration.class.getName()),
+					"apiKey"),
 				apiKey);
 		}
 

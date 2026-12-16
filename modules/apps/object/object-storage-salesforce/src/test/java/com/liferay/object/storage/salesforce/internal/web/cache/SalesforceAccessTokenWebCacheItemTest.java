@@ -8,8 +8,10 @@ package com.liferay.object.storage.salesforce.internal.web.cache;
 import com.liferay.object.storage.salesforce.configuration.SalesforceConfiguration;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.module.service.Snapshot;
+import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.settings.CompanyServiceSettingsLocator;
+import com.liferay.portal.kernel.settings.GroupServiceSettingsLocator;
 import com.liferay.portal.kernel.settings.SettingsLocator;
-import com.liferay.portal.kernel.settings.SystemSettingsLocator;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.webcache.WebCachePoolUtil;
@@ -91,20 +93,44 @@ public class SalesforceAccessTokenWebCacheItemTest {
 				);
 
 				long companyId = RandomTestUtil.randomLong();
-				SettingsLocator settingsLocator = new SystemSettingsLocator(
-					RandomTestUtil.randomString());
+				GroupLocalService groupLocalService = Mockito.mock(
+					GroupLocalService.class);
+
+				CompanyServiceSettingsLocator companyServiceSettingsLocator =
+					new CompanyServiceSettingsLocator(
+						companyId, RandomTestUtil.randomString());
 
 				Assert.assertSame(
 					jsonObject,
 					SalesforceAccessTokenWebCacheItem.get(
-						companyId, salesforceConfiguration, settingsLocator));
+						companyId, groupLocalService, salesforceConfiguration,
+						companyServiceSettingsLocator));
 
 				_verifyResolve(
-					companyId, "consumerSecret", secretResolver,
-					settingsLocator, consumerSecret);
+					companyId, null, "consumerSecret", secretResolver,
+					companyServiceSettingsLocator, consumerSecret);
 				_verifyResolve(
-					companyId, "password", secretResolver, settingsLocator,
-					password);
+					companyId, null, "password", secretResolver,
+					companyServiceSettingsLocator, password);
+
+				GroupServiceSettingsLocator groupServiceSettingsLocator =
+					new GroupServiceSettingsLocator(
+						RandomTestUtil.randomLong(),
+						RandomTestUtil.randomString());
+
+				Assert.assertSame(
+					jsonObject,
+					SalesforceAccessTokenWebCacheItem.get(
+						companyId, groupLocalService, salesforceConfiguration,
+						groupServiceSettingsLocator));
+
+				_verifyResolve(
+					companyId, groupLocalService, "consumerSecret",
+					secretResolver, groupServiceSettingsLocator,
+					consumerSecret);
+				_verifyResolve(
+					companyId, groupLocalService, "password", secretResolver,
+					groupServiceSettingsLocator, password);
 
 				Mockito.when(
 					secretResolver.resolve(
@@ -121,7 +147,8 @@ public class SalesforceAccessTokenWebCacheItemTest {
 				Assert.assertThrows(
 					SecretException.class,
 					() -> SalesforceAccessTokenWebCacheItem.get(
-						companyId, salesforceConfiguration, settingsLocator));
+						companyId, groupLocalService, salesforceConfiguration,
+						groupServiceSettingsLocator));
 
 				webCachePoolUtilMockedStatic.verifyNoInteractions();
 			}
@@ -136,8 +163,9 @@ public class SalesforceAccessTokenWebCacheItemTest {
 	}
 
 	private void _verifyResolve(
-		long companyId, String key, SecretResolver secretResolver,
-		SettingsLocator settingsLocator, String value) {
+		long companyId, GroupLocalService groupLocalService, String key,
+		SecretResolver secretResolver, SettingsLocator settingsLocator,
+		String value) {
 
 		Mockito.verify(
 			secretResolver
@@ -147,6 +175,8 @@ public class SalesforceAccessTokenWebCacheItemTest {
 				(SecretContext secretContext) ->
 					(secretContext instanceof
 						SettingsSecretContext settingsSecretContext) &&
+					(settingsSecretContext.getGroupLocalService() ==
+						groupLocalService) &&
 					Objects.equals(settingsSecretContext.getKey(), key) &&
 					(settingsSecretContext.getSettingsLocator() ==
 						settingsLocator)),

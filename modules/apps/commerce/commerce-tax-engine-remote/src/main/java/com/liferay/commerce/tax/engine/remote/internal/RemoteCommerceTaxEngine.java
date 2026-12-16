@@ -301,10 +301,11 @@ public class RemoteCommerceTaxEngine implements CommerceTaxEngine {
 			String taxValueEndpointAuthorizationToken = _secretResolver.resolve(
 				group.getCompanyId(),
 				SecretContextFactory.fromSettings(
-					"taxValueEndpointAuthorizationToken",
+					_groupLocalService,
 					new GroupServiceSettingsLocator(
 						group.getGroupId(),
-						RemoteCommerceTaxConfiguration.class.getName())),
+						RemoteCommerceTaxConfiguration.class.getName()),
+					"taxValueEndpointAuthorizationToken"),
 				remoteCommerceTaxConfiguration.
 					taxValueEndpointAuthorizationToken());
 
