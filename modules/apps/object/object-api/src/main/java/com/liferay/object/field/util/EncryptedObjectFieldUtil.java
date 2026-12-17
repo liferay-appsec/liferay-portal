@@ -31,6 +31,8 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public class EncryptedObjectFieldUtil {
 
+	public static final String MARKER_PREFIX = "${aesGcm:v1:";
+
 	public static String decrypt(String encryptedString, Encryptor encryptor)
 		throws EncryptorException {
 
@@ -65,7 +67,7 @@ public class EncryptedObjectFieldUtil {
 		}
 
 		return StringBundler.concat(
-			_MARKER_PREFIX, encryptor.encryptAuthenticated(key, plaintext),
+			MARKER_PREFIX, encryptor.encryptAuthenticated(key, plaintext),
 			StringPool.CLOSE_CURLY_BRACE);
 	}
 
@@ -133,7 +135,7 @@ public class EncryptedObjectFieldUtil {
 		}
 
 		return encryptedString.substring(
-			_MARKER_PREFIX.length(),
+			MARKER_PREFIX.length(),
 			encryptedString.length() - StringPool.CLOSE_CURLY_BRACE.length());
 	}
 
@@ -163,7 +165,7 @@ public class EncryptedObjectFieldUtil {
 	}
 
 	private static boolean _isMarked(String encryptedString) {
-		if (encryptedString.startsWith(_MARKER_PREFIX) &&
+		if (encryptedString.startsWith(MARKER_PREFIX) &&
 			encryptedString.endsWith(StringPool.CLOSE_CURLY_BRACE)) {
 
 			return true;
@@ -179,8 +181,6 @@ public class EncryptedObjectFieldUtil {
 
 		return String.valueOf(charsetDecoder.decode(ByteBuffer.wrap(bytes)));
 	}
-
-	private static final String _MARKER_PREFIX = "${aesGcm:v1:";
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		EncryptedObjectFieldUtil.class);
