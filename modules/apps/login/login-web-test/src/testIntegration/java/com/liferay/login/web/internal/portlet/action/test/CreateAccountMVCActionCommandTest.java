@@ -63,27 +63,18 @@ public class CreateAccountMVCActionCommandTest {
 					PropsKeys.COMPANY_SECURITY_STRANGERS,
 					Boolean.TRUE.toString())) {
 
-			_user = UserTestUtil.addUser();
-
-			TestMockLiferayPortletActionResponse
-				testMockLiferayPortletActionResponse =
-					new TestMockLiferayPortletActionResponse();
-
-			User guestUser = _userLocalService.getGuestUser(
-				TestPropsValues.getCompanyId());
-
-			try (ContextUserReplace contextUserReplace = new ContextUserReplace(
-					guestUser)) {
-
-				_mvcActionCommand.processAction(
-					_getMockLiferayPortletActionRequest(
-						_user.getEmailAddress(), guestUser, "/web/guest"),
-					testMockLiferayPortletActionResponse);
-			}
+			_user1 = UserTestUtil.addUser();
 
 			Assert.assertEquals(
-				"/web/guest",
-				testMockLiferayPortletActionResponse.getRedirectLocation());
+				"/web/guest", _processAction(_user1.getEmailAddress()));
+
+			String emailAddress =
+				RandomTestUtil.randomString() + "@liferay.com";
+
+			Assert.assertEquals("/web/guest", _processAction(emailAddress));
+
+			_user2 = _userLocalService.getUserByEmailAddress(
+				TestPropsValues.getCompanyId(), emailAddress);
 		}
 	}
 
@@ -94,10 +85,19 @@ public class CreateAccountMVCActionCommandTest {
 		MockLiferayPortletActionRequest mockLiferayPortletActionRequest =
 			new MockLiferayPortletActionRequest();
 
+		mockLiferayPortletActionRequest.addParameter("birthdayDay", "1");
+		mockLiferayPortletActionRequest.addParameter("birthdayMonth", "0");
+		mockLiferayPortletActionRequest.addParameter("birthdayYear", "1970");
 		mockLiferayPortletActionRequest.addParameter(
 			Constants.CMD, Constants.ADD);
 		mockLiferayPortletActionRequest.addParameter(
 			"emailAddress", emailAddress);
+		mockLiferayPortletActionRequest.addParameter(
+			"firstName", RandomTestUtil.randomString());
+		mockLiferayPortletActionRequest.addParameter(
+			"lastName", RandomTestUtil.randomString());
+		mockLiferayPortletActionRequest.addParameter("password1", "test");
+		mockLiferayPortletActionRequest.addParameter("password2", "test");
 		mockLiferayPortletActionRequest.addParameter("redirect", redirect);
 		mockLiferayPortletActionRequest.addParameter(
 			"screenName", RandomTestUtil.randomString());
@@ -127,6 +127,26 @@ public class CreateAccountMVCActionCommandTest {
 		return themeDisplay;
 	}
 
+	private String _processAction(String emailAddress) throws Exception {
+		TestMockLiferayPortletActionResponse
+			testMockLiferayPortletActionResponse =
+				new TestMockLiferayPortletActionResponse();
+
+		User guestUser = _userLocalService.getGuestUser(
+			TestPropsValues.getCompanyId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				guestUser)) {
+
+			_mvcActionCommand.processAction(
+				_getMockLiferayPortletActionRequest(
+					emailAddress, guestUser, "/web/guest"),
+				testMockLiferayPortletActionResponse);
+		}
+
+		return testMockLiferayPortletActionResponse.getRedirectLocation();
+	}
+
 	@Inject
 	private CompanyLocalService _companyLocalService;
 
@@ -140,7 +160,10 @@ public class CreateAccountMVCActionCommandTest {
 	private MVCActionCommand _mvcActionCommand;
 
 	@DeleteAfterTestRun
-	private User _user;
+	private User _user1;
+
+	@DeleteAfterTestRun
+	private User _user2;
 
 	@Inject
 	private UserLocalService _userLocalService;
