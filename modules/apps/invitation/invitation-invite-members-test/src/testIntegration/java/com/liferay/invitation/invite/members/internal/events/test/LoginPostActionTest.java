@@ -77,8 +77,8 @@ public class LoginPostActionTest {
 			"redirect",
 			HttpComponentsUtil.addParameter(
 				HttpComponentsUtil.addParameter(
-					"http://localhost/group/control_panel/manage", "p_p_id",
-					portletId),
+					"http://localhost/" + RandomTestUtil.randomString(),
+					"p_p_id", portletId),
 				_portal.getPortletNamespace(portletId) + "key",
 				memberRequest.getKey()));
 
