@@ -275,7 +275,8 @@ public class DynamicRegistrationServiceContainerRequestFilter
 			 !StringUtil.equalsIgnoreCase(
 				 clientId, oAuth2Application.getClientId())) ||
 			(!dynamicRegistrator &&
-			 !StringUtil.startsWith(accessTokenContent, "reg-"))) {
+			 (Validator.isNull(clientId) ||
+			  !accessTokenContent.startsWith("reg-")))) {
 
 			throw ExceptionUtils.toNotAuthorizedException(null, null);
 		}
@@ -403,8 +404,8 @@ public class DynamicRegistrationServiceContainerRequestFilter
 	private String _getClientId(UriInfo uriInfo) {
 		List<PathSegment> pathSegments = uriInfo.getPathSegments();
 
-		if (pathSegments.size() > 1) {
-			PathSegment pathSegment = pathSegments.getLast();
+		for (int i = pathSegments.size() - 1; i > 0; i--) {
+			PathSegment pathSegment = pathSegments.get(i);
 
 			if (!Validator.isBlank(pathSegment.getPath())) {
 				return pathSegment.getPath();

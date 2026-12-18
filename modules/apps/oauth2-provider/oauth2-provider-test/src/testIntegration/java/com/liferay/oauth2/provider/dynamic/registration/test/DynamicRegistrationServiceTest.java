@@ -1025,18 +1025,22 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 					TestPropsValues.getCompanyId(),
 					"oauthDynamicRegisterTestApplication")));
 
+		JSONObject jsonObject = _register();
+
+		String registrationAccessToken = jsonObject.getString(
+			"registration_access_token");
+
+		_testUpdateClientRegistrationWithUnauthorizedToken(
+			oAuth2Application, registrationAccessToken);
+
 		oAuth2Application =
 			_oAuth2ApplicationLocalService.fetchOAuth2Application(
 				TestPropsValues.getCompanyId(), _CLIENT_ID_OTHER);
 
 		_testUpdateClientRegistrationWithUnauthorizedToken(
 			oAuth2Application, getToken(oAuth2Application));
-
-		JSONObject jsonObject = _register();
-
 		_testUpdateClientRegistrationWithUnauthorizedToken(
-			oAuth2Application,
-			jsonObject.getString("registration_access_token"));
+			oAuth2Application, registrationAccessToken);
 	}
 
 	protected static WebTarget getRegisterWebTarget() {
@@ -1054,6 +1058,26 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 	@Override
 	protected BundleActivator getBundleActivator() {
 		return new DynamicRegistrationServiceTestPreparatorBundleActivator();
+	}
+
+	private void _assertUnauthorized(String target, String tokenString) {
+		WebTarget registerWebTarget = getRegisterWebTarget(target);
+
+		Invocation.Builder invocationBuilder = authorize(
+			registerWebTarget.request(), tokenString);
+
+		Response response = invocationBuilder.get();
+
+		Assert.assertEquals(401, response.getStatus());
+
+		response = invocationBuilder.method(
+			"put",
+			Entity.json(
+				_createAuthenticatedRegistrationJSONObject(
+					RandomTestUtil.randomString(), RandomTestUtil.randomString()
+				).toString()));
+
+		Assert.assertEquals(401, response.getStatus());
 	}
 
 	private JSONObject _createAuthenticatedRegistrationJSONObject(
@@ -1551,33 +1575,18 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 			OAuth2Application oAuth2Application, String tokenString)
 		throws Exception {
 
-		WebTarget registerWebTarget = getRegisterWebTarget(
-			oAuth2Application.getClientId());
+		_assertUnauthorized(
+			oAuth2Application.getClientId() + StringPool.SLASH, tokenString);
+		_assertUnauthorized(oAuth2Application.getClientId(), tokenString);
 
 		Invocation.Builder invocationBuilder = authorize(
-			registerWebTarget.request(), tokenString);
-
-		Response response = invocationBuilder.get();
-
-		Assert.assertEquals(401, response.getStatus());
-
-		response = invocationBuilder.method(
-			"put",
-			Entity.json(
-				_createAuthenticatedRegistrationJSONObject(
-					RandomTestUtil.randomString(), RandomTestUtil.randomString()
-				).toString()));
-
-		Assert.assertEquals(401, response.getStatus());
-
-		invocationBuilder = authorize(
 			getRegisterWebTarget(
 			).queryParam(
 				OAuthConstants.CLIENT_ID, oAuth2Application.getClientId()
 			).request(),
 			tokenString);
 
-		response = invocationBuilder.get();
+		Response response = invocationBuilder.get();
 
 		Assert.assertEquals(401, response.getStatus());
 
