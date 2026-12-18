@@ -365,21 +365,7 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 			ThemeDisplay themeDisplay, User user, String password)
 		throws Exception {
 
-		String login = null;
-
-		Company company = themeDisplay.getCompany();
-
-		String authType = company.getAuthType();
-
-		if (authType.equals(CompanyConstants.AUTH_TYPE_ID)) {
-			login = String.valueOf(user.getUserId());
-		}
-		else if (authType.equals(CompanyConstants.AUTH_TYPE_SN)) {
-			login = user.getScreenName();
-		}
-		else {
-			login = user.getEmailAddress();
-		}
+		String login = _getLogin(themeDisplay, user);
 
 		HttpServletRequest httpServletRequest = _portal.getHttpServletRequest(
 			actionRequest);
@@ -514,6 +500,21 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 		return listType.getListTypeId();
 	}
 
+	private String _getLogin(ThemeDisplay themeDisplay, User user) {
+		Company company = themeDisplay.getCompany();
+
+		String authType = company.getAuthType();
+
+		if (authType.equals(CompanyConstants.AUTH_TYPE_ID)) {
+			return String.valueOf(user.getUserId());
+		}
+		else if (authType.equals(CompanyConstants.AUTH_TYPE_SN)) {
+			return user.getScreenName();
+		}
+
+		return user.getEmailAddress();
+	}
+
 	private void _resetUser(
 			ActionRequest actionRequest, ActionResponse actionResponse)
 		throws Exception {
@@ -570,16 +571,20 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 			ThemeDisplay themeDisplay, User user)
 		throws Exception {
 
-		String redirect = _portal.escapeRedirect(
-			ParamUtil.getString(actionRequest, "redirect"));
+		String redirect = PortletURLBuilder.create(
+			LoginUtil.getLoginURL(
+				_portal.getHttpServletRequest(actionRequest),
+				themeDisplay.getPlid())
+		).setRedirect(
+			_portal.escapeRedirect(
+				ParamUtil.getString(actionRequest, "redirect"))
+		).setParameter(
+			"login", _getLogin(themeDisplay, user)
+		).buildString();
 
-		if (Validator.isNotNull(redirect)) {
-			actionResponse.sendRedirect(redirect);
-		}
-		else {
-			sendRedirect(
-				actionRequest, actionResponse, themeDisplay, user, null);
-		}
+		actionRequest.setAttribute(WebKeys.REDIRECT, redirect);
+
+		actionResponse.sendRedirect(redirect);
 	}
 
 	private void _updateUserAndSendRedirect(
