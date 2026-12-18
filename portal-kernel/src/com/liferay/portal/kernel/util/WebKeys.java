@@ -559,6 +559,11 @@ public interface WebKeys {
 	public static final String RENDERING_MAINTENANCE_UTILITY_PAGE =
 		"RENDERING_MAINTENANCE_UTILITY_PAGE";
 
+	public static final String REQUEST_BODY_BATCH = "REQUEST_BODY_BATCH";
+
+	public static final String REQUEST_BODY_MAX_SIZE_EXCEEDED =
+		"REQUEST_BODY_MAX_SIZE_EXCEEDED";
+
 	public static final String REQUESTED_LAYOUT = "REQUESTED_LAYOUT";
 
 	public static final String RESOURCE_BUNDLE_LOADER =
