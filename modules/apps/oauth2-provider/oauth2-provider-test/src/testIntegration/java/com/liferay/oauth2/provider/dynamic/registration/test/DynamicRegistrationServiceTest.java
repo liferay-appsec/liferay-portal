@@ -504,6 +504,65 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 	}
 
 	@Test
+	public void testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns()
+		throws Exception {
+
+		int port = RandomTestUtil.randomInt(1025, 65535);
+
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"http://[::1]:*/callback", 201,
+			"http://[::1]:" + port + "/callback");
+
+		String host = RandomTestUtil.randomString();
+
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"http://*/callback", 400, "http://[::1]/callback");
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"http://*/callback", 400,
+			StringBundler.concat(
+				Http.HTTP_WITH_SLASH, host, ":", port, "/callback"));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			Http.HTTP_WITH_SLASH + host + ":*/callback", 201,
+			StringBundler.concat(
+				Http.HTTP_WITH_SLASH, host, ":", port, "/callback"));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			Http.HTTP_WITH_SLASH + host + ":*/callback", 400,
+			Http.HTTP_WITH_SLASH + host + ":/callback");
+
+		String path = RandomTestUtil.randomString();
+
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 201,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 400,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, RandomTestUtil.randomString(), "@", host,
+				".example.org/", path));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 400,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "?",
+				RandomTestUtil.randomString()));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*?*", 201,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "?",
+				RandomTestUtil.randomString(), "=/",
+				RandomTestUtil.randomString()));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 400,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "#",
+				RandomTestUtil.randomString()));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 400,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, "?.example.org/", path));
+	}
+
+	@Test
 	public void testRegisterInOpenModeEnforcesRateLimit() throws Exception {
 
 		// Enforce the limit for a bracketed IPv6 host with or without a port
@@ -1220,6 +1279,39 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 					additionalInfoJSONObject.getString("error"));
 				Assert.assertEquals(
 					"open", additionalInfoJSONObject.getString("mode"));
+			}
+		}
+	}
+
+	private void _testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			String allowedRedirectURIPattern, int expectedStatus,
+			String redirectURI)
+		throws Exception {
+
+		WebTarget registerWebTarget = getRegisterWebTarget();
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper =
+					_createCompanyConfigurationTemporarySwapper(
+						TestPropsValues.getCompanyId(),
+						"oauth2.dynamic.registration.allowed.redirect.uri." +
+							"patterns",
+						new String[] {allowedRedirectURIPattern})) {
+
+			Invocation.Builder invocationBuilder = registerWebTarget.request();
+
+			Response response = invocationBuilder.method(
+				"post",
+				Entity.json(
+					_createOpenRegistrationJSONObject(
+						true, redirectURI
+					).toString()));
+
+			Assert.assertEquals(expectedStatus, response.getStatus());
+
+			if (expectedStatus == 400) {
+				Assert.assertEquals(
+					"invalid_redirect_uri", parseError(response));
 			}
 		}
 	}

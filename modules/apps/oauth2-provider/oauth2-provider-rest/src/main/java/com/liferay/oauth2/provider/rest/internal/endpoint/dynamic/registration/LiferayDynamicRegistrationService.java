@@ -648,6 +648,14 @@ public class LiferayDynamicRegistrationService
 		return false;
 	}
 
+	private boolean _matches(String glob, String regex, String value) {
+		Pattern pattern = _toPattern(glob, regex);
+
+		Matcher matcher = pattern.matcher(value);
+
+		return matcher.matches();
+	}
+
 	private void _reportInvalidRedirectURIError(String description) {
 		OAuth2ErrorUtil.reportInvalidRequestError(
 			description,
@@ -684,14 +692,14 @@ public class LiferayDynamicRegistrationService
 		client.setAllowedGrantTypes(allowedGrantTypes);
 	}
 
-	private Pattern _toPattern(String glob) {
+	private Pattern _toPattern(String glob, String regex) {
 		StringBundler sb = new StringBundler("^");
 
 		for (int i = 0; i < glob.length(); i++) {
 			char c = glob.charAt(i);
 
 			if (c == '*') {
-				sb.append("[^/]*");
+				sb.append(regex);
 
 				while (((i + 1) < glob.length()) &&
 					   (glob.charAt(i + 1) == '*')) {
@@ -710,7 +718,7 @@ public class LiferayDynamicRegistrationService
 
 		sb.append('$');
 
-		return Pattern.compile(sb.toString());
+		return _globPatterns.computeIfAbsent(sb.toString(), Pattern::compile);
 	}
 
 	private List<String> _toResponseGrantTypes(List<String> allowedGrantTypes) {
@@ -923,18 +931,47 @@ public class LiferayDynamicRegistrationService
 				"Redirect URIs are not allowed for open registration");
 		}
 
-		List<Pattern> patterns = TransformUtil.transform(
-			allowedRedirectURIPatternsSet,
-			allowedRedirectURIPattern -> _globPatterns.computeIfAbsent(
-				allowedRedirectURIPattern, this::_toPattern));
-
 		for (String redirectURI : redirectURIs) {
+			URI uri = URI.create(redirectURI);
+
+			if (uri.getRawUserInfo() != null) {
+				_reportInvalidRedirectURIError(
+					"Redirect URI " + redirectURI + " has user information");
+			}
+
+			if (uri.getRawFragment() != null) {
+				_reportInvalidRedirectURIError(
+					"Redirect URI " + redirectURI + " has a fragment");
+			}
+
+			String port = StringPool.BLANK;
+
+			if (uri.getPort() != -1) {
+				port = String.valueOf(uri.getPort());
+			}
+
+			String rawQuery = GetterUtil.getString(uri.getRawQuery());
+
 			boolean matched = false;
 
-			for (Pattern pattern : patterns) {
-				Matcher matcher = pattern.matcher(redirectURI);
+			for (String allowedRedirectURIPattern :
+					allowedRedirectURIPatternsSet) {
 
-				if (matcher.matches()) {
+				Matcher matcher = _redirectURIPattern.matcher(
+					allowedRedirectURIPattern);
+
+				if (!matcher.matches()) {
+					continue;
+				}
+
+				if (_matches(
+						matcher.group(1), "[a-zA-Z0-9+.-]*", uri.getScheme()) &&
+					_matches(
+						matcher.group(2), "[a-zA-Z0-9.-]*", uri.getHost()) &&
+					_matches(matcher.group(3), "[0-9]+", port) &&
+					_matches(matcher.group(4), "[^/]*", uri.getRawPath()) &&
+					_matches(matcher.group(5), ".*", rawQuery)) {
+
 					matched = true;
 
 					break;
@@ -998,6 +1035,9 @@ public class LiferayDynamicRegistrationService
 		new ConcurrentHashMap<>();
 	private static final List<String> _loopbackHosts = Arrays.asList(
 		"127.0.0.1", "[::1]", _HOST_LOCALHOST);
+	private static final Pattern _redirectURIPattern = Pattern.compile(
+		"([^:/?#]+)://(\\[[^\\]]*\\]|[^:/?#\\[\\]]*):?([^/?#]*)([^?#]*)\\??" +
+			"([^#]*)");
 
 	private ConfigurationProvider _configurationProvider;
 	private Portal _portal;
