@@ -939,6 +939,11 @@ public class LiferayDynamicRegistrationService
 					"Redirect URI " + redirectURI + " has user information");
 			}
 
+			if (uri.getRawFragment() != null) {
+				_reportInvalidRedirectURIError(
+					"Redirect URI " + redirectURI + " has a fragment");
+			}
+
 			String port = StringPool.BLANK;
 
 			if (uri.getPort() != -1) {
@@ -965,7 +970,7 @@ public class LiferayDynamicRegistrationService
 						matcher.group(2), "[a-zA-Z0-9.-]*", uri.getHost()) &&
 					_matches(matcher.group(3), "[0-9]+", port) &&
 					_matches(matcher.group(4), "[^/]*", uri.getRawPath()) &&
-					_matches(matcher.group(5), "[^/]*", rawQuery)) {
+					_matches(matcher.group(5), ".*", rawQuery)) {
 
 					matched = true;
 

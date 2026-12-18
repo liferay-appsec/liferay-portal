@@ -546,6 +546,17 @@ public class DynamicRegistrationServiceTest extends BaseClientTestCase {
 				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "?",
 				RandomTestUtil.randomString()));
 		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*?*", 201,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "?",
+				RandomTestUtil.randomString(), "=/",
+				RandomTestUtil.randomString()));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
+			"https://*.example.org/*", 400,
+			StringBundler.concat(
+				Http.HTTPS_WITH_SLASH, host, ".example.org/", path, "#",
+				RandomTestUtil.randomString()));
+		_testRegisterInOpenModeEnforcesAllowedRedirectURIPatterns(
 			"https://*.example.org/*", 400,
 			StringBundler.concat(
 				Http.HTTPS_WITH_SLASH, host, "?.example.org/", path));
