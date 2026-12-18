@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
+import com.liferay.portal.kernel.util.Validator;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -261,9 +262,16 @@ public class AuthorizationCodeGrantServiceRegistrator {
 
 			HttpSession httpSession = httpServletRequest.getSession();
 
-			httpSession.removeAttribute(
+			String attributeName =
 				OAuth2AuthorizationWebKeys.OAUTH2_SCOPE +
-					params.getFirst(OAuthConstants.SESSION_AUTHENTICITY_TOKEN));
+					params.getFirst(OAuthConstants.SESSION_AUTHENTICITY_TOKEN);
+
+			if (Validator.isNull(oAuthRedirectionState.getProposedScope())) {
+				oAuthRedirectionState.setProposedScope(
+					(String)httpSession.getAttribute(attributeName));
+			}
+
+			httpSession.removeAttribute(attributeName);
 
 			LiferayOAuthDataProvider liferayOAuthDataProvider =
 				_getLiferayOAuthDataProvider();
