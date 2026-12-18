@@ -315,6 +315,15 @@ public class SecurityTest extends BaseClientTestCase {
 		String bodyString = _getPageBodyString(invocationBuilderFunction, uri);
 
 		Assert.assertFalse(bodyString.contains(_LONG_SCOPE));
+
+		Assert.assertEquals(
+			_LONG_SCOPE,
+			getToken(
+				_CLIENT_ID_LONG_SCOPE, null,
+				getAuthorizationCodeBiFunction(
+					_user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD,
+					null, _LONG_SCOPE),
+				this::parseScopeString));
 	}
 
 	@Test
