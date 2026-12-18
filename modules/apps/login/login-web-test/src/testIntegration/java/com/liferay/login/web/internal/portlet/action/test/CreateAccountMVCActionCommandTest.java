@@ -6,13 +6,16 @@
 package com.liferay.login.web.internal.portlet.action.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.login.web.constants.LoginPortletKeys;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.portlet.PortletConfigFactoryUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCActionCommand;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.LayoutLocalService;
+import com.liferay.portal.kernel.service.PortletLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.servlet.PortletServlet;
 import com.liferay.portal.kernel.test.context.ContextUserReplace;
@@ -27,7 +30,12 @@ import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.Constants;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
+import com.liferay.portal.kernel.util.JavaConstants;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PropsKeys;
+import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
@@ -65,17 +73,29 @@ public class CreateAccountMVCActionCommandTest {
 
 			_user1 = UserTestUtil.addUser();
 
-			Assert.assertEquals(
-				"/web/guest", _processAction(_user1.getEmailAddress()));
+			_assertRedirectLocation(_user1.getEmailAddress());
 
 			String emailAddress =
-				RandomTestUtil.randomString() + "@liferay.com";
+				StringUtil.toLowerCase(RandomTestUtil.randomString()) +
+					"@liferay.com";
 
-			Assert.assertEquals("/web/guest", _processAction(emailAddress));
+			_assertRedirectLocation(emailAddress);
 
 			_user2 = _userLocalService.getUserByEmailAddress(
 				TestPropsValues.getCompanyId(), emailAddress);
 		}
+	}
+
+	private void _assertRedirectLocation(String emailAddress) throws Exception {
+		String redirectLocation = _processAction(emailAddress);
+
+		Assert.assertEquals(
+			emailAddress, _getParameter(redirectLocation, "login"));
+		Assert.assertEquals(
+			"/login/login",
+			_getParameter(redirectLocation, "mvcRenderCommandName"));
+		Assert.assertEquals(
+			"/web/guest", _getParameter(redirectLocation, "redirect"));
 	}
 
 	private MockLiferayPortletActionRequest _getMockLiferayPortletActionRequest(
@@ -102,12 +122,24 @@ public class CreateAccountMVCActionCommandTest {
 		mockLiferayPortletActionRequest.addParameter(
 			"screenName", RandomTestUtil.randomString());
 		mockLiferayPortletActionRequest.setAttribute(
+			JavaConstants.JAKARTA_PORTLET_CONFIG,
+			PortletConfigFactoryUtil.create(
+				_portletLocalService.getPortletById(LoginPortletKeys.LOGIN),
+				null));
+		mockLiferayPortletActionRequest.setAttribute(
 			PortletServlet.PORTLET_SERVLET_REQUEST,
 			mockLiferayPortletActionRequest.getHttpServletRequest());
 		mockLiferayPortletActionRequest.setAttribute(
 			WebKeys.THEME_DISPLAY, _getThemeDisplay(guestUser));
 
 		return mockLiferayPortletActionRequest;
+	}
+
+	private String _getParameter(String url, String name) {
+		return URLCodec.decodeURL(
+			HttpComponentsUtil.getParameter(
+				url, _portal.getPortletNamespace(LoginPortletKeys.LOGIN) + name,
+				false));
 	}
 
 	private ThemeDisplay _getThemeDisplay(User guestUser) throws Exception {
@@ -158,6 +190,12 @@ public class CreateAccountMVCActionCommandTest {
 		type = MVCActionCommand.class
 	)
 	private MVCActionCommand _mvcActionCommand;
+
+	@Inject
+	private Portal _portal;
+
+	@Inject
+	private PortletLocalService _portletLocalService;
 
 	@DeleteAfterTestRun
 	private User _user1;
