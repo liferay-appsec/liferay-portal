@@ -823,6 +823,27 @@ public class GroupResourceTest extends BaseGroupResourceTestCase {
 				"displayName eq \"" + group.getDisplayName() + "\""),
 			1, 1, group);
 
+		String password = RandomTestUtil.randomString();
+
+		com.liferay.portal.kernel.model.User portalUser = UserTestUtil.addUser(
+			testCompany, password);
+
+		GroupResource portalUserGroupResource = GroupResource.builder(
+		).authentication(
+			portalUser.getEmailAddress(), password
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).locale(
+			LocaleUtil.getDefault()
+		).build();
+
+		_assertListResponse(
+			portalUserGroupResource.getV2Groups(
+				5, null, 0,
+				"displayName eq \"" + group.getDisplayName() + "\""),
+			0, 0);
+
 		assertHttpResponseStatusCode(
 			400,
 			groupResource.getV2GroupsHttpResponse(

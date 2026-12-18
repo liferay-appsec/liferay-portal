@@ -265,6 +265,26 @@ public class UserResourceTest extends BaseUserResourceTestCase {
 				5, 0, "userName eq \"" + user1.getUserName() + "\""),
 			1, 1, user1);
 
+		String password = RandomTestUtil.randomString();
+
+		com.liferay.portal.kernel.model.User portalUser = UserTestUtil.addUser(
+			testCompany, password);
+
+		UserResource portalUserResource = UserResource.builder(
+		).authentication(
+			portalUser.getEmailAddress(), password
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).locale(
+			LocaleUtil.getDefault()
+		).build();
+
+		_assertListResponse(
+			portalUserResource.getV2Users(
+				5, 0, "userName eq \"" + user1.getUserName() + "\""),
+			0, 0);
+
 		assertHttpResponseStatusCode(
 			400,
 			userResource.getV2UsersHttpResponse(
