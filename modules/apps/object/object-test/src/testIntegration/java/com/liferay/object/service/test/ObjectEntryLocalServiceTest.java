@@ -223,6 +223,7 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
+import com.liferay.portal.kernel.test.util.PropsValuesTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -7735,6 +7736,66 @@ public class ObjectEntryLocalServiceTest {
 				_testGetValuesWithEncryptedObjectField(
 					value, objectEntry, objectField,
 					_encryptor.encryptAuthenticated(secretKeySpec, value));
+
+				String legacyKey = EncryptedObjectFieldTestUtil.generateKey(
+					"AES");
+
+				try (SafeCloseable safeCloseable =
+						PropsValuesTestUtil.swapWithSafeCloseable(
+							"OBJECT_ENCRYPTION_KEY_LEGACY", legacyKey)) {
+
+					SecretKeySpec legacySecretKeySpec = new SecretKeySpec(
+						Base64.decode(legacyKey), "AES");
+
+					_testGetValuesWithEncryptedObjectField(
+						value, objectEntry, objectField,
+						_encryptor.encrypt(legacySecretKeySpec, value));
+					_testGetValuesWithEncryptedObjectField(
+						value, objectEntry, objectField,
+						StringBundler.concat(
+							"${aesGcm:v1:",
+							_encryptor.encryptAuthenticated(
+								legacySecretKeySpec, value),
+							StringPool.CLOSE_CURLY_BRACE));
+				}
+
+				String blowfishKey = EncryptedObjectFieldTestUtil.generateKey(
+					"Blowfish");
+				String updatedValue = RandomTestUtil.randomString();
+
+				try (SafeCloseable safeCloseable1 =
+						PropsValuesTestUtil.swapWithSafeCloseable(
+							"OBJECT_ENCRYPTION_ALGORITHM_LEGACY", "Blowfish");
+					SafeCloseable safeCloseable2 =
+						PropsValuesTestUtil.swapWithSafeCloseable(
+							"OBJECT_ENCRYPTION_KEY_LEGACY", blowfishKey)) {
+
+					_testGetValuesWithEncryptedObjectField(
+						value, objectEntry, objectField,
+						_encryptor.encrypt(
+							new SecretKeySpec(
+								Base64.decode(blowfishKey), "Blowfish"),
+							value));
+					_testGetValuesWithEncryptedObjectField(
+						value, objectEntry, objectField,
+						_encryptor.encrypt(secretKeySpec, value));
+
+					_objectEntryLocalService.partialUpdateObjectEntry(
+						TestPropsValues.getUserId(),
+						objectEntry.getObjectEntryId(),
+						objectEntry.getObjectEntryFolderId(),
+						HashMapBuilder.<String, Serializable>put(
+							"encrypted", updatedValue
+						).build(),
+						ServiceContextTestUtil.getServiceContext());
+				}
+
+				Assert.assertEquals(
+					updatedValue,
+					MapUtil.getString(
+						_objectEntryLocalService.getValues(
+							objectEntry.getObjectEntryId()),
+						"encrypted"));
 
 				_setEncryptedValue(
 					objectEntry, objectField,
