@@ -180,9 +180,7 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 
 		// Send redirect
 
-		sendRedirect(
-			actionRequest, actionResponse, themeDisplay, user,
-			user.getPasswordUnencrypted());
+		_sendRedirect(actionRequest, actionResponse, themeDisplay, user);
 	}
 
 	@Override
@@ -282,17 +280,8 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 						user.getEmailAddress());
 				}
 
-				String redirect = _portal.escapeRedirect(
-					ParamUtil.getString(actionRequest, "redirect"));
-
-				if (Validator.isNotNull(redirect)) {
-					actionResponse.sendRedirect(redirect);
-				}
-				else {
-					sendRedirect(
-						actionRequest, actionResponse, themeDisplay, user,
-						null);
-				}
+				_sendRedirect(
+					actionRequest, actionResponse, themeDisplay, user);
 
 				_sendCompanySecurityStrangersURLRedirect(
 					actionRequest, actionResponse, themeDisplay);
@@ -573,6 +562,23 @@ public class CreateAccountMVCActionCommand extends BaseMVCActionCommand {
 			if (_log.isDebugEnabled()) {
 				_log.debug(noSuchLayoutException);
 			}
+		}
+	}
+
+	private void _sendRedirect(
+			ActionRequest actionRequest, ActionResponse actionResponse,
+			ThemeDisplay themeDisplay, User user)
+		throws Exception {
+
+		String redirect = _portal.escapeRedirect(
+			ParamUtil.getString(actionRequest, "redirect"));
+
+		if (Validator.isNotNull(redirect)) {
+			actionResponse.sendRedirect(redirect);
+		}
+		else {
+			sendRedirect(
+				actionRequest, actionResponse, themeDisplay, user, null);
 		}
 	}
 
