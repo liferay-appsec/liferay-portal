@@ -10,10 +10,13 @@ import com.liferay.portal.kernel.events.ActionException;
 import com.liferay.portal.kernel.events.LifecycleAction;
 import com.liferay.portal.kernel.events.LifecycleEvent;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PropsKeys;
 import com.liferay.portal.kernel.util.Validator;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -32,13 +35,8 @@ public class LoginPostAction implements LifecycleAction {
 		throws ActionException {
 
 		try {
-			String ppid = ParamUtil.getString(
-				lifecycleEvent.getRequest(), "p_p_id");
-
-			String portletNamespace = _portal.getPortletNamespace(ppid);
-
-			String memberRequestKey = ParamUtil.getString(
-				lifecycleEvent.getRequest(), portletNamespace.concat("key"));
+			String memberRequestKey = _getMemberRequestKey(
+				lifecycleEvent.getRequest());
 
 			if (Validator.isNull(memberRequestKey)) {
 				return;
@@ -52,6 +50,26 @@ public class LoginPostAction implements LifecycleAction {
 		catch (Exception exception) {
 			throw new ActionException(exception);
 		}
+	}
+
+	private String _getMemberRequestKey(HttpServletRequest httpServletRequest) {
+		String portletNamespace = _portal.getPortletNamespace(
+			ParamUtil.getString(httpServletRequest, "p_p_id"));
+
+		String memberRequestKey = ParamUtil.getString(
+			httpServletRequest, portletNamespace.concat("key"));
+
+		if (Validator.isNotNull(memberRequestKey)) {
+			return memberRequestKey;
+		}
+
+		String redirect = ParamUtil.getString(httpServletRequest, "redirect");
+
+		portletNamespace = _portal.getPortletNamespace(
+			HttpComponentsUtil.getParameter(redirect, "p_p_id", false));
+
+		return HttpComponentsUtil.getParameter(
+			redirect, portletNamespace.concat("key"), false);
 	}
 
 	@Reference
