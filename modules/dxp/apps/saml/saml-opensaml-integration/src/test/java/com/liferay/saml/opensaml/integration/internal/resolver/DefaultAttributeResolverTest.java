@@ -853,16 +853,16 @@ public class DefaultAttributeResolverTest extends BaseSamlTestCase {
 	private void _assertLogEntries(LogCapture logCapture) {
 		List<LogEntry> logEntries = logCapture.getLogEntries();
 
-		_assertLogEntry(logEntries.get(0), "digest");
-		_assertLogEntry(logEntries.get(1), "password");
-		_assertLogEntry(logEntries.get(2), "reminderQueryAnswer");
-		_assertLogEntry(logEntries.get(3), "reminderQueryQuestion");
-		_assertLogEntry(logEntries.get(4), "unknown");
+		_assertLogEntry("digest", logEntries.get(0));
+		_assertLogEntry("password", logEntries.get(1));
+		_assertLogEntry("reminderQueryAnswer", logEntries.get(2));
+		_assertLogEntry("reminderQueryQuestion", logEntries.get(3));
+		_assertLogEntry("unknown", logEntries.get(4));
 
 		Assert.assertEquals(logEntries.toString(), 5, logEntries.size());
 	}
 
-	private void _assertLogEntry(LogEntry logEntry, String attributeName) {
+	private void _assertLogEntry(String attributeName, LogEntry logEntry) {
 		Assert.assertEquals(
 			"Unsupported user attribute " + attributeName,
 			logEntry.getMessage());
