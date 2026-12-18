@@ -7,6 +7,7 @@ package com.liferay.oauth2.provider.rest.internal.endpoint.authorize;
 
 import com.liferay.oauth2.provider.configuration.OAuth2ProviderConfiguration;
 import com.liferay.oauth2.provider.constants.OAuth2AuthorizationConstants;
+import com.liferay.oauth2.provider.constants.OAuth2AuthorizationWebKeys;
 import com.liferay.oauth2.provider.model.OAuth2Authorization;
 import com.liferay.oauth2.provider.rest.internal.endpoint.constants.OAuth2ProviderRESTEndpointConstants;
 import com.liferay.oauth2.provider.rest.internal.endpoint.liferay.LiferayOAuthDataProvider;
@@ -19,9 +20,12 @@ import com.liferay.portal.kernel.security.SecureRandomUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.MapUtil;
+import com.liferay.portal.kernel.util.PortalUtil;
+import com.liferay.portal.kernel.util.Validator;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MultivaluedMap;
@@ -250,6 +254,25 @@ public class AuthorizationCodeGrantServiceRegistrator {
 			OAuthRedirectionState oAuthRedirectionState =
 				super.recreateRedirectionStateFromParams(params);
 
+			MessageContext messageContext = getMessageContext();
+
+			HttpServletRequest httpServletRequest =
+				PortalUtil.getOriginalServletRequest(
+					messageContext.getHttpServletRequest());
+
+			HttpSession httpSession = httpServletRequest.getSession();
+
+			String attributeName =
+				OAuth2AuthorizationWebKeys.OAUTH2_SCOPE +
+					params.getFirst(OAuthConstants.SESSION_AUTHENTICITY_TOKEN);
+
+			if (Validator.isNull(oAuthRedirectionState.getProposedScope())) {
+				oAuthRedirectionState.setProposedScope(
+					(String)httpSession.getAttribute(attributeName));
+			}
+
+			httpSession.removeAttribute(attributeName);
+
 			LiferayOAuthDataProvider liferayOAuthDataProvider =
 				_getLiferayOAuthDataProvider();
 
@@ -268,8 +291,6 @@ public class AuthorizationCodeGrantServiceRegistrator {
 			}
 
 			Cookie cookie = _getCookie(_getCookieName(client.getClientId()));
-
-			MessageContext messageContext = getMessageContext();
 
 			CookiesManagerUtil.addCookie(
 				CookiesConstants.CONSENT_TYPE_FUNCTIONAL, cookie,

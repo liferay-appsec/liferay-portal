@@ -60,6 +60,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Assert;
 import org.junit.ClassRule;
@@ -268,6 +270,63 @@ public class SecurityTest extends BaseClientTestCase {
 	}
 
 	@Test
+	public void testPreventScopeLossOnLongAuthorizationRequest() {
+		Function<WebTarget, Invocation.Builder> invocationBuilderFunction =
+			getAuthenticatedInvocationBuilderFunction(
+				_user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD,
+				null);
+
+		URI uri = _getAuthorizationPageURI(
+			webTarget -> webTarget.queryParam(
+				"client_id", _CLIENT_ID_LONG_SCOPE
+			).queryParam(
+				"response_type", "code"
+			).queryParam(
+				"scope", _LONG_SCOPE
+			),
+			invocationBuilderFunction);
+
+		MultivaluedMap<String, String> formData = new MultivaluedHashMap<>();
+
+		Matcher matcher = _hiddenInputPattern.matcher(
+			_getPageBodyString(invocationBuilderFunction, uri));
+
+		while (matcher.find()) {
+			formData.add(matcher.group(1), matcher.group(2));
+		}
+
+		Assert.assertEquals(_LONG_SCOPE, formData.getFirst("scope"));
+
+		formData.putSingle("oauthDecision", "allow");
+
+		Invocation.Builder invocationBuilder = invocationBuilderFunction.apply(
+			getAuthorizeDecisionWebTarget());
+
+		Assert.assertEquals(
+			_LONG_SCOPE,
+			getToken(
+				_CLIENT_ID_LONG_SCOPE, null,
+				getExchangeAuthorizationCodeBiFunction(
+					parseAuthorizationCodeString(
+						invocationBuilder.post(Entity.form(formData))),
+					null),
+				this::parseScopeString));
+
+		String bodyString = _getPageBodyString(invocationBuilderFunction, uri);
+
+		Assert.assertFalse(bodyString.contains(_LONG_SCOPE));
+
+		Assert.assertEquals(
+			_LONG_SCOPE,
+			getToken(
+				_CLIENT_ID_LONG_SCOPE, null,
+				getAuthorizationCodeBiFunction(
+					_user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD,
+					null, _LONG_SCOPE),
+				this::parseScopeString));
+	}
+
+	@Test
 	public void testRedirectUriMustMatch() {
 		String authorizationCode = parseAuthorizationCodeString(
 			getCodeResponse(
@@ -405,6 +464,16 @@ public class SecurityTest extends BaseClientTestCase {
 				_user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD,
 				null);
 
+		return _getPageBodyString(
+			invocationBuilderFunction,
+			_getAuthorizationPageURI(
+				authorizeRequestFunction, invocationBuilderFunction));
+	}
+
+	private URI _getAuthorizationPageURI(
+		Function<WebTarget, WebTarget> authorizeRequestFunction,
+		Function<WebTarget, Invocation.Builder> invocationBuilderFunction) {
+
 		Function<Function<WebTarget, Invocation.Builder>, Response>
 			codeFunction = getCodeFunction(authorizeRequestFunction, true);
 
@@ -418,7 +487,7 @@ public class SecurityTest extends BaseClientTestCase {
 					"from which the authorization page URL is extracted");
 		}
 
-		return _getPageBodyString(invocationBuilderFunction, uri);
+		return uri;
 	}
 
 	private String _getConnectedApplicationPageBodyString() throws Exception {
@@ -560,6 +629,9 @@ public class SecurityTest extends BaseClientTestCase {
 	private static final String _CLIENT_ID_DEFAULT_USER =
 		RandomTestUtil.randomString();
 
+	private static final String _CLIENT_ID_LONG_SCOPE =
+		RandomTestUtil.randomString();
+
 	private static final String _CLIENT_ID_THUMBNAIL_URL =
 		RandomTestUtil.randomString();
 
@@ -577,6 +649,8 @@ public class SecurityTest extends BaseClientTestCase {
 
 	private static final String _INJECTED_SCRIPT = "<script>alert(1)</script>";
 
+	private static final String _LONG_SCOPE = RandomTestUtil.randomString(3800);
+
 	private static final String _PASSWORD = RandomTestUtil.randomString();
 
 	private static final String _PORTLET_ID_OAUTH2_ADMIN =
@@ -585,6 +659,9 @@ public class SecurityTest extends BaseClientTestCase {
 	private static final String _PORTLET_ID_OAUTH2_CONNECTED_APPLICATIONS =
 		"com_liferay_oauth2_provider_web_internal_portlet_" +
 			"OAuth2ConnectedApplicationsPortlet";
+
+	private static final Pattern _hiddenInputPattern = Pattern.compile(
+		"name=\"([^\"]+)\"\\s+type=\"hidden\"\\s+value=\"([^\"]*)\"");
 
 	private String _generatedExternalReferenceCode;
 	private long _oAuth2ApplicationId;
@@ -669,6 +746,11 @@ public class SecurityTest extends BaseClientTestCase {
 
 			createOAuth2Application(
 				companyId, company.getGuestUser(), _CLIENT_ID_DEFAULT_USER);
+
+			createOAuth2Application(
+				companyId, _user, _CLIENT_ID_LONG_SCOPE,
+				Collections.singletonList(GrantType.AUTHORIZATION_CODE),
+				Collections.singletonList(_LONG_SCOPE));
 
 			_createRegularUserOAuth2Application(company);
 

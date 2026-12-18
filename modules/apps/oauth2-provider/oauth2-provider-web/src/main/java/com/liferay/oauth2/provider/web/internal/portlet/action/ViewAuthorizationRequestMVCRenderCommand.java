@@ -6,6 +6,7 @@
 package com.liferay.oauth2.provider.web.internal.portlet.action;
 
 import com.liferay.document.library.helper.DLURLHelper;
+import com.liferay.oauth2.provider.constants.OAuth2AuthorizationWebKeys;
 import com.liferay.oauth2.provider.exception.NoSuchOAuth2ApplicationException;
 import com.liferay.oauth2.provider.model.OAuth2Application;
 import com.liferay.oauth2.provider.model.OAuth2ApplicationScopeAliases;
@@ -41,6 +42,7 @@ import jakarta.portlet.RenderRequest;
 import jakarta.portlet.RenderResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -186,6 +188,18 @@ public class ViewAuthorizationRequestMVCRenderCommand
 			oAuth2Parameters.put(
 				name.substring("oauth2_".length()),
 				ParamUtil.getString(httpServletRequest, name));
+		}
+
+		if (!oAuth2Parameters.containsKey("scope")) {
+			HttpSession httpSession = httpServletRequest.getSession();
+
+			String scope = (String)httpSession.getAttribute(
+				OAuth2AuthorizationWebKeys.OAUTH2_SCOPE +
+					oAuth2Parameters.get("session_authenticity_token"));
+
+			if (scope != null) {
+				oAuth2Parameters.put("scope", scope);
+			}
 		}
 
 		return oAuth2Parameters;
