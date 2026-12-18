@@ -16,6 +16,7 @@ import com.liferay.expando.kernel.service.ExpandoColumnLocalService;
 import com.liferay.expando.kernel.service.ExpandoTableLocalService;
 import com.liferay.expando.kernel.service.ExpandoValueLocalService;
 import com.liferay.petra.function.UnsafeFunction;
+import com.liferay.petra.function.UnsafePredicate;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
@@ -69,6 +70,7 @@ import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.CalendarFactoryUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
@@ -312,14 +314,6 @@ public class UserManagerImpl implements UserManager {
 				_userLocalService.fetchUser(PrincipalThreadLocal.getUserId()));
 
 		_buildGetResponse(
-			DSLQueryFactoryUtil.count(
-			).from(
-				UserGroupTable.INSTANCE
-			).innerJoinON(
-				ExpandoValueTable.INSTANCE,
-				ExpandoValueTable.INSTANCE.classPK.eq(
-					UserGroupTable.INSTANCE.userGroupId)
-			),
 			null,
 			DSLQueryFactoryUtil.select(
 				UserGroupTable.INSTANCE
@@ -337,19 +331,13 @@ public class UserManagerImpl implements UserManager {
 			},
 			UserGroup.class, new String[] {"displayName"}, node, count,
 			_userGroupLocalService, startIndex,
-			userGroup -> {
-				if (!UserGroupPermissionUtil.contains(
-						permissionChecker, userGroup.getUserGroupId(),
-						ActionKeys.VIEW)) {
-
-					return null;
-				}
-
-				return ScimUtil.toGroup(
-					_getPortalUsers(
-						userGroup.getCompanyId(), userGroup.getUserGroupId()),
-					userGroup);
-			});
+			userGroup -> ScimUtil.toGroup(
+				_getPortalUsers(
+					userGroup.getCompanyId(), userGroup.getUserGroupId()),
+				userGroup),
+			userGroup -> UserGroupPermissionUtil.contains(
+				permissionChecker, userGroup.getUserGroupId(),
+				ActionKeys.VIEW));
 
 		return groupsGetResponse;
 	}
@@ -399,13 +387,6 @@ public class UserManagerImpl implements UserManager {
 		}
 
 		_buildGetResponse(
-			DSLQueryFactoryUtil.count(
-			).from(
-				UserTable.INSTANCE
-			).innerJoinON(
-				ExpandoValueTable.INSTANCE,
-				ExpandoValueTable.INSTANCE.classPK.eq(UserTable.INSTANCE.userId)
-			),
 			predicate,
 			DSLQueryFactoryUtil.select(
 				UserTable.INSTANCE
@@ -423,18 +404,12 @@ public class UserManagerImpl implements UserManager {
 			com.liferay.portal.kernel.model.User.class,
 			new String[] {"externalId", "userName"}, node, count,
 			_userLocalService, startIndex,
-			user -> {
-				if (!UserPermissionUtil.contains(
-						permissionChecker, user.getUserId(), ActionKeys.VIEW)) {
-
-					return null;
-				}
-
-				return ScimUtil.toUser(
-					_getGroups(user.getCompanyId(), user.getUserId()),
-					ScimUtil.toScimUser(
-						_userService.getUserById(user.getUserId())));
-			});
+			user -> ScimUtil.toUser(
+				_getGroups(user.getCompanyId(), user.getUserId()),
+				ScimUtil.toScimUser(
+					_userService.getUserById(user.getUserId()))),
+			user -> UserPermissionUtil.contains(
+				permissionChecker, user.getUserId(), ActionKeys.VIEW));
 
 		return usersGetResponse;
 	}
@@ -882,12 +857,13 @@ public class UserManagerImpl implements UserManager {
 
 	private <T extends BaseTable<T>, U, E extends Throwable, R> void
 			_buildGetResponse(
-				JoinStep baseCountQuery, Predicate basePredicate,
-				JoinStep baseSelectQuery, BaseTable<T> baseTable,
-				BiConsumer<Integer, List<R>> biConsumer, Class<U> clazz,
-				String[] fieldNames, Node node, Integer pageSize,
+				Predicate basePredicate, JoinStep baseSelectQuery,
+				BaseTable<T> baseTable, BiConsumer<Integer, List<R>> biConsumer,
+				Class<U> clazz, String[] fieldNames, Node node,
+				Integer pageSize,
 				PersistedModelLocalService persistedModelLocalService,
-				Integer startIndex, UnsafeFunction<U, R, E> unsafeFunction)
+				Integer startIndex, UnsafeFunction<U, R, E> unsafeFunction,
+				UnsafePredicate<U, E> unsafePredicate)
 		throws BadRequestException {
 
 		if ((pageSize != null) && (pageSize < 0)) {
@@ -898,26 +874,28 @@ public class UserManagerImpl implements UserManager {
 
 		_validate(node, fieldNames);
 
-		Predicate predicate = _buildWherePredicate(
-			basePredicate, baseTable, clazz.getName(), node,
-			ServiceContextThreadLocal.getServiceContext());
+		List<U> models = TransformUtil.transform(
+			(List<U>)persistedModelLocalService.dslQuery(
+				baseSelectQuery.where(
+					_buildWherePredicate(
+						basePredicate, baseTable, clazz.getName(), node,
+						ServiceContextThreadLocal.getServiceContext()))),
+			model -> {
+				if (!unsafePredicate.test(model)) {
+					return null;
+				}
 
-		int count = persistedModelLocalService.dslQueryCount(
-			baseCountQuery.where(predicate));
+				return model;
+			});
 
 		if (pageSize == null) {
-			pageSize = count;
+			pageSize = models.size();
 		}
 
 		biConsumer.accept(
-			count,
+			models.size(),
 			TransformUtil.transform(
-				(List<U>)persistedModelLocalService.dslQuery(
-					baseSelectQuery.where(
-						predicate
-					).limit(
-						startIndex, startIndex + pageSize
-					)),
+				ListUtil.subList(models, startIndex, startIndex + pageSize),
 				model -> unsafeFunction.apply(model)));
 	}
 
