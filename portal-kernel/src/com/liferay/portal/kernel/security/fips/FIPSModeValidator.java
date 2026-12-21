@@ -801,6 +801,11 @@ public class FIPSModeValidator {
 				PropsValues.OBJECT_ENCRYPTION_ALGORITHM),
 			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
 		_validate(
+			() -> _validateObjectEncryptionAlgorithm(
+				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM_LEGACY,
+				PropsValues.OBJECT_ENCRYPTION_ALGORITHM_LEGACY),
+			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
+		_validate(
 			() -> _validatePasswordsDefaultPolicyMinLength(
 				PropsValues.PASSWORDS_DEFAULT_POLICY_MIN_LENGTH),
 			validationErrors, ValidationErrorType.PASSWORDS);
