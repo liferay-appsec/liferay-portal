@@ -744,18 +744,17 @@ public class FIPSModeValidator {
 	}
 
 	private static void _validateObjectEncryptionAlgorithm(
-		String objectEncryptionAlgorithm) {
+		String key, String value) {
 
-		if (Validator.isNull(objectEncryptionAlgorithm) ||
-			StringUtil.equalsIgnoreCase(objectEncryptionAlgorithm, "AES")) {
+		if (Validator.isNull(value) ||
+			StringUtil.equalsIgnoreCase(value, "AES")) {
 
 			return;
 		}
 
 		throw new SecurityException(
 			StringBundler.concat(
-				"FIPS mode requires the property \"",
-				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
+				"FIPS mode requires the property \"", key,
 				"\" to be \"AES\" and encrypted object field values to be ",
 				"reencrypted with AES"));
 	}
@@ -796,7 +795,13 @@ public class FIPSModeValidator {
 			validationErrors, ValidationErrorType.PASSWORDS);
 		_validate(
 			() -> _validateObjectEncryptionAlgorithm(
+				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
 				PropsValues.OBJECT_ENCRYPTION_ALGORITHM),
+			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
+		_validate(
+			() -> _validateObjectEncryptionAlgorithm(
+				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM_LEGACY,
+				PropsValues.OBJECT_ENCRYPTION_ALGORITHM_LEGACY),
 			validationErrors, ValidationErrorType.ENCRYPTION_ALGORITHMS);
 		_validate(
 			() -> _validatePasswordsDefaultPolicyMinLength(
