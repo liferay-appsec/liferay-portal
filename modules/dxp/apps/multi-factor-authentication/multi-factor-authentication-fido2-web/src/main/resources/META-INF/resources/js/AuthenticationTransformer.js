@@ -12,18 +12,18 @@ export default function AuthenticationTransformer({
 }) {
 	return {
 		...otherProps,
-		onClick() {
-			const button = window.document.activeElement;
-			const form = button.form;
+		onClick(event) {
+			const form = event.currentTarget.form;
 
 			if (!assertionRequest) {
 				return;
 			}
 
-			assertionRequest = JSON.parse(assertionRequest);
-
 			webauthn
-				.get(assertionRequest.publicKeyCredentialRequestOptions)
+				.get(
+					JSON.parse(assertionRequest)
+						.publicKeyCredentialRequestOptions
+				)
 				.then((value) => {
 					const publicKey = webauthn.credentialToObject(value);
 
