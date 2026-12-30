@@ -167,9 +167,6 @@ public class OpenIdConnectProviderPortalInstanceLifecycleListener
 	private void _deleteOAuthClientEntry(
 		long companyId, Dictionary<String, ?> properties) {
 
-		OpenIdConnectProviderUtil.removeOAuthClientEntryIdsByCompanyId(
-			companyId);
-
 		try {
 			String authServerWellKnownURI = _deleteOAuthClientASLocalMetadata(
 				companyId, properties);
@@ -518,9 +515,6 @@ public class OpenIdConnectProviderPortalInstanceLifecycleListener
 			else {
 				_addOAuthClientEntry(companyId, properties, guestUserId);
 			}
-
-			OpenIdConnectProviderUtil.removeOAuthClientEntryIdsByCompanyId(
-				companyId);
 		}
 		catch (Exception exception) {
 			if (_log.isWarnEnabled()) {
