@@ -20,9 +20,8 @@ import java.net.URI;
 
 import java.security.MessageDigest;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * @author Renan Vasconcelos
@@ -45,78 +44,50 @@ public class OpenIdConnectProviderUtil {
 	}
 
 	public static long getOAuthClientEntryId(
-		long companyId, String providerName,
-		OAuthClientEntryLocalService oAuthClientEntryLocalService) {
+			long companyId, String providerName,
+			OAuthClientEntryLocalService oAuthClientEntryLocalService)
+		throws JSONException {
 
-		Map<String, Long> oAuthClientEntryIds = _getOAuthClientEntryIds(
-			companyId, oAuthClientEntryLocalService);
+		long oAuthClientEntryId = 0;
 
-		if (oAuthClientEntryIds.isEmpty()) {
-			oAuthClientEntryIds = _getOAuthClientEntryIds(
-				CompanyConstants.SYSTEM, oAuthClientEntryLocalService);
+		List<OAuthClientEntry> oAuthClientEntries =
+			oAuthClientEntryLocalService.getCompanyOAuthClientEntries(
+				companyId);
+
+		if (oAuthClientEntries.isEmpty()) {
+			oAuthClientEntries =
+				oAuthClientEntryLocalService.getCompanyOAuthClientEntries(
+					CompanyConstants.SYSTEM);
 		}
 
-		if (oAuthClientEntryIds.isEmpty()) {
-			return 0;
+		long generatedOAuthClientEntryId = 0;
+
+		for (OAuthClientEntry oAuthClientEntry : oAuthClientEntries) {
+			String clientName = _getClientName(oAuthClientEntry);
+
+			if (Objects.equals(clientName, "Client to " + providerName)) {
+				generatedOAuthClientEntryId =
+					oAuthClientEntry.getOAuthClientEntryId();
+			}
+			else if (Objects.equals(clientName, providerName)) {
+				oAuthClientEntryId = oAuthClientEntry.getOAuthClientEntryId();
+			}
 		}
 
-		Long oAuthClientEntryId = oAuthClientEntryIds.get(providerName);
-
-		if (oAuthClientEntryId == null) {
-			return 0;
+		if (generatedOAuthClientEntryId > 0) {
+			return generatedOAuthClientEntryId;
 		}
 
 		return oAuthClientEntryId;
 	}
 
-	public static Map<String, Long> removeOAuthClientEntryIdsByCompanyId(
-		long companyId) {
+	private static String _getClientName(OAuthClientEntry oAuthClientEntry)
+		throws JSONException {
 
-		return _oAuthClientEntryIds.remove(companyId);
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			oAuthClientEntry.getInfoJSON());
+
+		return jsonObject.getString("client_name", null);
 	}
-
-	private static Map<String, Long> _getOAuthClientEntryIds(
-		long companyId,
-		OAuthClientEntryLocalService oAuthClientEntryLocalService) {
-
-		return _oAuthClientEntryIds.computeIfAbsent(
-			companyId,
-			key -> {
-				Map<String, Long> oAuthClientEntryIds = new HashMap<>();
-
-				for (OAuthClientEntry oAuthClientEntry :
-						oAuthClientEntryLocalService.
-							getCompanyOAuthClientEntries(companyId)) {
-
-					try {
-						JSONObject jsonObject =
-							JSONFactoryUtil.createJSONObject(
-								oAuthClientEntry.getInfoJSON());
-
-						String clientName = jsonObject.getString(
-							"client_name", null);
-
-						if (clientName != null) {
-							clientName = clientName.substring(
-								_CLIENT_TO.length());
-						}
-
-						oAuthClientEntryIds.put(
-							clientName,
-							oAuthClientEntry.getOAuthClientEntryId());
-					}
-					catch (JSONException jsonException) {
-						throw new RuntimeException(jsonException);
-					}
-				}
-
-				return oAuthClientEntryIds;
-			});
-	}
-
-	private static final String _CLIENT_TO = "Client to ";
-
-	private static final Map<Long, Map<String, Long>> _oAuthClientEntryIds =
-		new ConcurrentHashMap<>();
 
 }
