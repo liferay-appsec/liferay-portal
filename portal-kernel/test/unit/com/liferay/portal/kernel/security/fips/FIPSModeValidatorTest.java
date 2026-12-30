@@ -704,35 +704,36 @@ public class FIPSModeValidatorTest {
 
 	@Test
 	public void testValidateObjectEncryptionAlgorithm() {
+		String key = RandomTestUtil.randomString();
+
 		ReflectionTestUtil.invoke(
 			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
-			new Class<?>[] {String.class}, "AES");
+			new Class<?>[] {String.class, String.class}, key, "AES");
 		ReflectionTestUtil.invoke(
 			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
-			new Class<?>[] {String.class}, "aes");
+			new Class<?>[] {String.class, String.class}, key, "aes");
 		ReflectionTestUtil.invoke(
 			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
-			new Class<?>[] {String.class}, (Object)null);
+			new Class<?>[] {String.class, String.class}, key, StringPool.BLANK);
 		ReflectionTestUtil.invoke(
 			FIPSModeValidator.class, "_validateObjectEncryptionAlgorithm",
-			new Class<?>[] {String.class}, StringPool.BLANK);
+			new Class<?>[] {String.class, String.class}, key, null);
 
 		_assertSecurityException(
 			StringBundler.concat(
-				"FIPS mode requires the property \"",
-				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
+				"FIPS mode requires the property \"", key,
 				"\" to be \"AES\" and encrypted object field values to be ",
 				"reencrypted with AES"),
-			"_validateObjectEncryptionAlgorithm", new Class<?>[] {String.class},
+			"_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key,
 			"AES/ECB/PKCS5Padding");
 		_assertSecurityException(
 			StringBundler.concat(
-				"FIPS mode requires the property \"",
-				PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
+				"FIPS mode requires the property \"", key,
 				"\" to be \"AES\" and encrypted object field values to be ",
 				"reencrypted with AES"),
-			"_validateObjectEncryptionAlgorithm", new Class<?>[] {String.class},
-			"Blowfish");
+			"_validateObjectEncryptionAlgorithm",
+			new Class<?>[] {String.class, String.class}, key, "Blowfish");
 	}
 
 	@Test
@@ -911,7 +912,10 @@ public class FIPSModeValidatorTest {
 
 			try (SafeCloseable safeCloseable7 =
 					PropsValuesTestUtil.swapWithSafeCloseable(
-						"OBJECT_ENCRYPTION_ALGORITHM", "Blowfish")) {
+						"OBJECT_ENCRYPTION_ALGORITHM", "Blowfish");
+				SafeCloseable safeCloseable8 =
+					PropsValuesTestUtil.swapWithSafeCloseable(
+						"OBJECT_ENCRYPTION_ALGORITHM_LEGACY", "DES")) {
 
 				Assert.assertEquals(
 					Arrays.asList(
@@ -920,6 +924,13 @@ public class FIPSModeValidatorTest {
 							StringBundler.concat(
 								"FIPS mode requires the property \"",
 								PropsKeys.OBJECT_ENCRYPTION_ALGORITHM,
+								"\" to be \"AES\" and encrypted object field ",
+								"values to be reencrypted with AES")),
+						_getValidationErrorMessage(
+							"Encryption Algorithms",
+							StringBundler.concat(
+								"FIPS mode requires the property \"",
+								PropsKeys.OBJECT_ENCRYPTION_ALGORITHM_LEGACY,
 								"\" to be \"AES\" and encrypted object field ",
 								"values to be reencrypted with AES"))),
 					_getPortalPropertiesValidationErrorMessages());
